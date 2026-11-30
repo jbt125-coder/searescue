@@ -4844,7 +4844,7 @@ function onRanch(){ return curPlace()==='ranch'&&!!ranchK; }
 function riding(){ return !!(ranchK&&ranchK.ride); }
 function heroLook(){ if(shortK&&shortK.look)return shortK.look; if(demo&&demo.sc&&demo.sc.act==='ride')return Object.assign({},look,COWBOY); // the demo always rides as a cowboy
   if(demo&&demo.sc&&typeof movieOf==='function'){ const k=movieOf(demo.sc); if(k){ const L=Object.assign({},costumeFor(k).look); if(k==='beowulf'&&wfAgeOld())Object.assign(L,WF_OLD); return L; } } // a movie's hero: the director's costume, or the suggested one
-  if(curPlace()==='station'&&srK&&srCareer().license)return Object.assign({},look,SR_UNIFORM); // the station uniform, once you have your licence
+  if(curPlace()==='station'&&srK&&srCareer().license&&srCareer().uniform)return Object.assign({},look,SR_UNIFORM); // the station uniform, once you have your licence
   if(curPlace()==='ranch'&&ranchK){ const L=Object.assign({},look); for(const [k] of GEAR)if(ranchK.gear[k])L[k]=COWBOY[k]; if(ranchK.gear.neck)L.neckC=COWBOY.neckC;
     if(ranchK.gear.hat)L.hatC=COWBOY.hatC; if(ranchK.gear.top)L.topC=COWBOY.topC; if(ranchK.gear.bottom)L.bottomC=COWBOY.bottomC; if(ranchK.gear.shoes)L.shoeC=COWBOY.shoeC; if(ranchK.gear.beard)L.beard=ranchK.gear.beard; return L; }
   return look; }
@@ -5557,6 +5557,7 @@ function update(dt){
   swingT=Math.max(0,swingT-dt); const sw=swingT>0?Math.sin((1-swingT/0.25)*Math.PI):0;
   if(sw>0) armR.rotation.x=1.4*sw+0.3;
   armR.rotation.z=0; animRig(rig,dt,hs);
+  if(srK&&srK.ride)srRiderPose(); // sitting on the wave runner, or standing at the boat's helm
   head.rotation.x=pitch*0.7; model.visible=camMode===3;
   fpHolder.visible=camMode===1; fpHolder.rotation.x=-sw*1.1; fpHolder.position.y=-0.36+Math.sin(walkPhase)*0.015*amp;
 
@@ -13362,6 +13363,14 @@ function srDeckCollide(y0){ const K=srK; if(!K||K.ride||!K.crafts)return; const 
       if(pl.p[1]<T-0.15&&pl.p[1]+1.7>base){ // walking into its side: push out the shortest way
         const o=[[x0-hw-lx,0],[x1+hw-lx,0],[0,z0-hw-lz],[0,z1+hw-lz]].sort((a,b)=>Math.hypot(...a)-Math.hypot(...b))[0], nlx=lx+o[0], nlz=lz+o[1];
         pl.p[0]=c.x+nlx*cs+nlz*sn; pl.p[2]=c.z-nlx*sn+nlz*cs; } } } }
+// --- how you ride: seated on the wave runner (knees forward, hands on the bars), standing at the helm on the boat;
+// either way you face the way the craft is pointing, whichever way the camera looks
+function srRiderPose(){ const c=srK.ride; if(!c)return; const ry=c.g.rotation, base=c.g.position.y, cs=Math.cos(c.h), sn=Math.sin(c.h), lean=Math.min(1,Math.abs(c.v)/10);
+  model.rotation.set(0,c.h,0);
+  if(c.type==='jet'){ const sx=0, sz=0.5, seatTop=base+0.69; model.position.set(c.x+sx*cs+sz*sn,seatTop-0.74,c.z-sx*sn+sz*cs); model.rotation.set(-lean*0.15,c.h,-c.rud*lean*0.25,'YXZ');
+    legL.rotation.set(1.35,0,-0.28); legR.rotation.set(1.35,0,0.28); armL.rotation.set(1.25+lean*0.1,0,0.12); armR.rotation.set(1.25+lean*0.1,0,-0.12); }
+  else { const [sx,,sz]=c.S.seat; model.position.set(c.x+sx*cs+sz*sn,base+0.77,c.z-sx*sn+sz*cs); legL.rotation.set(0,0,-0.08); legR.rotation.set(0,0,0.08); armL.rotation.set(0.9,0,0.15); armR.rotation.set(0.9,0,-0.15); }
+  fpHolder.visible=false; }
 // --- the helm on screen: a steering wheel, a throttle lever and the gauges
 const srHelmCss=document.createElement('style'); srHelmCss.textContent=`
 #srHelm{left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));display:none;justify-content:space-between;align-items:flex-end;padding:0 calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left));pointer-events:none;z-index:6}
@@ -13581,7 +13590,7 @@ function srLicenseCard(){ const C=srCareer(); if(document.pointerLockElement)doc
     '<div style="font-size:14px">This certifies that</div><input id="srName" maxlength="28" placeholder="Type your name" value="'+(C.name||'').replace(/"/g,'')+'" style="font:700 20px Georgia,serif;text-align:center;border:none;border-bottom:2px solid #1f5f8a;background:transparent;width:80%;margin:6px 0;color:#1a2430;-webkit-user-select:text;user-select:text">'+
     '<div style="font-size:14px;line-height:1.4">has demonstrated practical knowledge of <b>ocean currents, the Coriolis effect, tides, and salinity &amp; density</b>, and is licensed to take part in wildlife rescue missions.</div>'+
     '<div style="display:flex;justify-content:space-between;margin-top:10px;font:italic 14px Georgia,serif"><span>Dr. Marina Reyes<br><small>Station Director</small></span><span style="font-size:40px">🏅</span><span>Exam score<br><b>'+(C.exam.score||0)+'/'+(C.exam.total||6)+'</b></span></div></div>'+
-    '<div class="say" style="margin-top:8px">🎁 You get: your <b>uniform</b>, a <b>station ID badge</b>, 🔭 binoculars, a 📷 camera, a 📱 tide tablet, and access to the 📡 rescue mission system.</div>'+
+    '<div class="say" style="margin-top:8px">🎁 You get: a station <b>uniform</b> (put it on any time from 📓 Gear, or keep your own clothes), a <b>station ID badge</b>, 🔭 binoculars, a 📷 camera, a 📱 tide tablet, and access to the 📡 rescue mission system.</div>'+
     '<div class="row"><button class="mbtn" id="srLicOk">Accept my license</button></div>';
   $('modal').style.display='flex'; const inp=$('srName'); inp.addEventListener('keydown',e=>e.stopPropagation()); inp.addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
   tap($('srLicOk'),()=>{ C.name=(inp.value||'').trim().slice(0,28)||'Scientist'; C.license=true; ['badge','binoculars','camera','tablet'].forEach(srGive); srSave(); closeMenu(); srK&&srK.npcs.forEach(n=>{ n.cer=false; n.g.position.set(n.home[0],n.home[1],n.home[2]); n.g.rotation.y=n.home.ry; odRest(n); }); if(srK)srK.cam=null;
@@ -13727,11 +13736,11 @@ function srOpenBook(tab){ if(document.pointerLockElement)document.exitPointerLoc
     h+='<h3>Training labs</h3>'+SR_LABS.map(l=>'<div class="item"><div class="ic">'+l[1]+'</div><div class="tx"><b>'+l[2]+'</b></div><div>'+(C.labs[l[0]]?'✅':'⬜')+'</div></div>').join('');
     h+='<h3>Certifications</h3>'+(C.certs.length?C.certs.map(k=>'<div class="srCert"><div style="font-size:28px">'+SR_CERTS[k][0]+'</div><div><b>'+SR_CERTS[k][1]+'</b><div style="font-size:12px;opacity:.85">'+SR_CERTS[k][2]+'</div></div></div>').join(''):'<div class="say">None yet. Finish your training to earn the Marine Scientist License.</div>');
     if(C.gear.includes('tablet'))h+='<div class="row"><button class="mbtn" id="srBkTide">📱 Tide tablet</button></div>'; }
-  else if(tab==='gear')h+=C.gear.map(k=>'<div class="item"><div class="ic">'+SR_GEAR[k][0]+'</div><div class="tx"><b>'+SR_GEAR[k][1]+'</b><div class="fx">'+SR_GEAR[k][2]+'</div></div></div>').join('');
+  else if(tab==='gear')h+=(C.license?'<div class="item"><div class="ic">🧥</div><div class="tx"><b>Station uniform</b><div class="fx">'+(C.uniform?'You\'re wearing the station uniform.':'You\'re wearing your own clothes (change them in 🎨 My Character).')+'</div></div><button class="ibtn" id="srUni">'+(C.uniform?'Wear my clothes':'Wear uniform')+'</button></div>':'')+C.gear.map(k=>'<div class="item"><div class="ic">'+SR_GEAR[k][0]+'</div><div class="tx"><b>'+SR_GEAR[k][1]+'</b><div class="fx">'+SR_GEAR[k][2]+'</div></div></div>').join('');
   else { const ks=Object.keys(SR_NOTES).filter(k=>SR_NOTES[k][3]===tab), got=ks.filter(k=>C.notes[k]); h+='<div class="say">'+got.length+' of '+ks.length+' found.'+(tab==='species'?' Get close to animals (or swim near them) to observe them.':tab==='science'?' Complete training labs to add these.':' Explore the reef, the lagoon and the mangroves.')+'</div>';
     for(const k of ks){ const n=SR_NOTES[k]; if(!C.notes[k]){ h+='<div class="srCard srLock"><h4>❓ ???</h4><div class="sci">Not found yet</div></div>'; continue; } h+='<div class="srCard"><h4>'+n[0]+' '+n[1]+'</h4><div class="sci">'+n[2]+'</div><dl>'+Object.entries(n[4]).map(([a,b])=>'<dt>'+a+': </dt><dd>'+b+'</dd>').join('')+'</dl></div>'; } }
   h+='<div class="row"><button class="mbtn" id="srBkX">Close</button></div>'; $('mbox').innerHTML=h; $('modal').style.display='flex';
-  $('mbox').querySelectorAll('[data-t]').forEach(b=>onClick(b,()=>srOpenBook(b.dataset.t))); tap($('srBkX'),closeMenu); if($('srBkTide'))tap($('srBkTide'),()=>srTidePlanner(false)); }
+  $('mbox').querySelectorAll('[data-t]').forEach(b=>onClick(b,()=>srOpenBook(b.dataset.t))); tap($('srBkX'),closeMenu); if($('srUni'))tap($('srUni'),()=>{ C.uniform=!C.uniform; srSave(); dressHero(); srOpenBook('gear'); }); if($('srBkTide'))tap($('srBkTide'),()=>srTidePlanner(false)); }
 
 // ================= EACH FRAME =================
 function srTick(dt){ const K=srK; K.t+=dt; srClockTick(dt); srSeaTick(dt); srCraftsTick(dt); srHelpTick(dt); srHurtTick(dt); srCeremonyTick(dt); srSurveyTick(dt); srDlgTick(dt); srHudTick(); if(K.rescue)K.rescue.tick(dt);
