@@ -4844,11 +4844,12 @@ function onRanch(){ return curPlace()==='ranch'&&!!ranchK; }
 function riding(){ return !!(ranchK&&ranchK.ride); }
 function heroLook(){ if(shortK&&shortK.look)return shortK.look; if(demo&&demo.sc&&demo.sc.act==='ride')return Object.assign({},look,COWBOY); // the demo always rides as a cowboy
   if(demo&&demo.sc&&typeof movieOf==='function'){ const k=movieOf(demo.sc); if(k){ const L=Object.assign({},costumeFor(k).look); if(k==='beowulf'&&wfAgeOld())Object.assign(L,WF_OLD); return L; } } // a movie's hero: the director's costume, or the suggested one
+  if(curPlace()==='station'&&srK&&srCareer().wetsuit)return Object.assign({},look,srSuitLook()); // a wetsuit from the rack
   if(curPlace()==='station'&&srK&&srCareer().license&&srCareer().uniform)return Object.assign({},look,SR_UNIFORM); // the station uniform, once you have your licence
   if(curPlace()==='ranch'&&ranchK){ const L=Object.assign({},look); for(const [k] of GEAR)if(ranchK.gear[k])L[k]=COWBOY[k]; if(ranchK.gear.neck)L.neckC=COWBOY.neckC;
     if(ranchK.gear.hat)L.hatC=COWBOY.hatC; if(ranchK.gear.top)L.topC=COWBOY.topC; if(ranchK.gear.bottom)L.bottomC=COWBOY.bottomC; if(ranchK.gear.shoes)L.shoeC=COWBOY.shoeC; if(ranchK.gear.beard)L.beard=ranchK.gear.beard; return L; }
   return look; }
-function dressHero(){ dressRig(rig,heroLook()); hipCoil.visible=onRanch(); elfSuitSync(); }
+function dressHero(){ dressRig(rig,heroLook()); hipCoil.visible=onRanch(); elfSuitSync(); if(typeof srSnorkelSync==='function')srSnorkelSync(); }
 function clearRanchLife(){ if(!ranchK)return; if(ranchK.ride)dismount(true); for(const m of ranchK.decor||[])scene.remove(m); storyReset(); for(const c of ranchK.crops.slice())removeCrop(c); for(const q of ranchK.scare)scene.remove(q.m);
   if(weapon==='bow'&&ranchK.tool==='bow')weapon=ranchK.prevWeapon||'fists'; toolHand.clear(); toolChip.style.display='none'; refreshWeapon(); for(const a of ranchK.animals.slice())removeAnimal(a); ropeLine.visible=false; lassoLoop.visible=false; ranchK=null; hipCoil.visible=false; ranchSky.visible=false; dressRig(rig,look); }
 function ranchSave(){ const K=ranchK; return {own:K.own.map(o=>[o.breed,o.name]),pen:K.animals.filter(a=>a.st==='pen'&&a.kind==='steer').map(a=>a.breed),gear:K.gear,apples:K.apples,
@@ -13186,8 +13187,8 @@ function buildStationLife(){ clearStationLife(); if(srCarveRoute()>0){ for(let z
   K.beacon=srBeacon(root); K.beacon.visible=false;
   K.marks=[]; for(let k=0;k<SR_ROUTE.length-1;k++){ const [ax,az]=SR_ROUTE[k], [bx,bz]=SR_ROUTE[k+1], L=Math.hypot(bx-ax,bz-az), nx=-(bz-az)/L, nz=(bx-ax)/L; for(let u=k?6:2;u<L;u+=7){ const cx=ax+(bx-ax)*u/L, cz=az+(bz-az)*u/L; // red on the right going in from the sea ("red right returning"), green on the left
       for(const s of [-1,1]){ const g=grp(root,cx+nx*s*3.6,0,cz+nz*s*3.6), red=s>0, c=red?0xd8202a:0x1a9a3a; mcyl(g,0.35,0.45,0.9,mm(c),0,0.3,0,10); const top=new THREE.Mesh(red?new THREE.ConeGeometry(0.32,0.7,10):new THREE.CylinderGeometry(0.3,0.3,0.6,10),mm(c)); top.position.y=1.05; g.add(top); const lamp=msph(g,0.09,new THREE.MeshBasicMaterial({color:red?0xff5050:0x50ff70}),0,1.5,0); K.marks.push({g,lamp,ph:Math.random()*6}); } } }
-  srSeaBuild(K); srReefLifeBuild(K); srNurseryBuild(K); srSiteSync(); srSiteLifeBuild(); srCareerWorld(K); dressHero(); }
-function clearStationLife(){ const K=srK; if(!K)return; if(K.ride)srHopOff(true); document.body.classList.remove('srboat'); K.cam=null; srCareerWorldClear(K); scene.remove(K.root); K.root.traverse(o=>{ if(o.geometry)o.geometry.dispose(); if(o.material)for(const m of [].concat(o.material))if(m.userData.own||o.isSprite){ if(m.map)m.map.dispose(); m.dispose(); } }); srK=null; srHud(false); scene.fog.near=60; scene.fog.far=150; dressHero(); }
+  srSeaBuild(K); srReefLifeBuild(K); srNurseryBuild(K); srRackBuild(K); srSiteSync(); srSiteLifeBuild(); srCareerWorld(K); dressHero(); }
+function clearStationLife(){ const K=srK; if(!K)return; if(K.ride)srHopOff(true); document.body.classList.remove('srboat'); K.cam=null; srCareerWorldClear(K); scene.remove(K.root); K.root.traverse(o=>{ if(o.geometry)o.geometry.dispose(); if(o.material)for(const m of [].concat(o.material))if(m.userData.own||o.isSprite){ if(m.map)m.map.dispose(); m.dispose(); } }); srK=null; srHud(false); scene.fog.near=60; scene.fog.far=150; dressHero(); srSnorkelSync(); }
 
 // --- the sea: seagrass meadows, fish schools, dolphins, turtles, a nurse shark, stingrays, pelicans and manatees
 // a little fish, facing -z: a rounded body, a forked tail, a dorsal fin, side fins and dark eyes (vertex colours, tinted per fish)
@@ -13549,6 +13550,7 @@ function srAction(){ const K=srK; if(!K||!onStation()||demo||srDlg||K.cam||K.res
   if(!K.help){ const B=K.boat, J=K.jet;
     if(Math.hypot(pl.p[0]-B.x,pl.p[2]-B.z)<3.6)return {label:'🚤 Board R/V Tethys',fn:()=>{ if(!C.license){ srSay([['leo','Ahoy! Only licensed scientists can take R/V Tethys out. Finish your training with Dr. Reyes first, and she\'s all yours.']]); return; } srBoard(B); }};
     if(J.g.visible&&Math.hypot(pl.p[0]-J.x,pl.p[2]-J.z)<2.8)return {label:'🌊 Ride the wave runner',fn:()=>{ if(!C.jetOK){ srSay([['leo','Hey! Ask me first before you take the wave runner.']]); return; } srBoard(J); }}; }
+  if(srNear(SR_RACK,2.6))return {label:'🤿 '+(C.wetsuit?'Wetsuits (change or take off)':'Choose a wetsuit'),fn:srSuitPick};
   { const r=srReefAction(); if(r)return r; }
   for(const n of K.npcs){ if(Math.hypot(pl.p[0]-n.g.position.x,pl.p[2]-n.g.position.z)<2.8&&Math.abs(pl.p[1]-n.g.position.y)<2.5)return {label:'💬 Talk to '+n.name.replace(/ \(.*\)/,''),fn:()=>srTalk(n)}; }
   const S=SR.st; for(const [k,ic,nm] of SR_LABS)if(srNear(S[k]))return {label:ic+' '+nm+' lab',fn:()=>{ if(C.step==='intro'){ srSay([['priya','Hi! Dr. Reyes wants to welcome you first. She\'s by the east door.']]); return; } srLabOpen(k); }};
@@ -13802,6 +13804,7 @@ function srSiteLifeTick(dt){ const L=srK.siteLife, R=srReefC(); if(!L)return; L.
 
 // --- what you can do on the reef missions (asked by srAction)
 function srReefAction(){ const K=srK, C=srCareer(), R=srReefC(); if(!C.side)return null; const wet=inWater(pl.p[0],pl.p[1]+0.5,pl.p[2]);
+  if(!C.wetsuit&&wet)return {label:'🤿 You need a wetsuit first',fn:()=>srToastBig('🤿 Suit up first: pick a wetsuit from the rack next to 📡 Mission Control.')};
   if(C.side==='reef1'&&R.s1==='go'){
     let info=null; // a coral in the crosshair: sample it if you still need that colour; otherwise the camera comes first
     if(target&&isCoral(target.b)){ const k=srCoralKey(target.b), key=target.x+','+target.y+','+target.z, nm=k[0].toUpperCase()+k.slice(1);
@@ -13878,18 +13881,48 @@ function srCompare(){ if(document.pointerLockElement)document.exitPointerLock();
   $('modal').style.display='flex'; tap($('srCmpOk'),()=>{ closeMenu(); srCert('coral'); srReward(80,160,'Reef restored'); }); }
 
 // --- the objective while a reef mission is on
-function srReefObjective(){ const C=srCareer(), R=srReefC(); if(C.side==='reef1'){ if(R.s1==='go')return '🪸 Reef survey: samples '+SR_CORALS.map(([c,n])=>n[0]+' '+R.samples[c]+'/2').join(' · ')+' · 📷 animals '+SR_PHOTO.filter(k=>R.pics[k]).length+'/6 (aim the crosshair at coral or an animal)'; if(R.s1==='tanks')return '🪸 Bring the samples to the Coral Nursery by the rehab pools and set up the tanks.'; }
+function srReefObjective(){ const C=srCareer(), R=srReefC(); if(C.side&&!C.wetsuit&&((C.side==='reef1'&&R.s1==='go')||(C.side==='reef2'&&['site','outplant','after'].includes(R.s2))))return '🤿 Suit up: pick a wetsuit (black, blue, red or yellow) from the rack next to 📡 Mission Control.';
+  if(C.side==='reef1'){ if(R.s1==='go')return '🪸 Reef survey: samples '+SR_CORALS.map(([c,n])=>n.toLowerCase()+' '+R.samples[c]+'/2').join(' · ')+' · 📷 animals '+SR_PHOTO.filter(k=>R.pics[k]).length+'/6 (aim the crosshair at coral or an animal)'; if(R.s1==='tanks')return '🪸 Bring the samples to the Coral Nursery by the rehab pools and set up the tanks.'; }
   if(C.side==='reef2')return {lab:'🔬 Go to the 🪸 Coral Nursery and use the coral lab.',site:'🪸 Go to the damaged reef site (beacon) and take a 📷 "before" photo.',outplant:'🪸 Attach a fragment at each orange stake ('+(R.spots||[]).filter(s=>s[3]).length+'/6).',monitor:'⏩ Back at the 🪸 Coral Nursery, skip ahead 3 months.',after:'📷 Return to the restoration site and take an "after" photo.'}[R.s2]||'';
   return null; }
-function srReefTarget(){ const C=srCareer(), R=srReefC(); if(C.side==='reef1')return R.s1==='go'?SR.reef:SR_NURSERY; if(C.side==='reef2')return ['lab','monitor'].includes(R.s2)?SR_NURSERY:R.site||null; return null; }
+function srReefTarget(){ const C=srCareer(), R=srReefC(); if(C.side&&!C.wetsuit&&((C.side==='reef1'&&R.s1==='go')||(C.side==='reef2'&&['site','outplant','after'].includes(R.s2))))return SR_RACK; if(C.side==='reef1')return R.s1==='go'?SR.reef:SR_NURSERY; if(C.side==='reef2')return ['lab','monitor'].includes(R.s2)?SR_NURSERY:R.site||null; return null; }
 // --- starting them from Mission Control
 function srReefStart(n){ const C=srCareer(), R=srReefC(); if(['m1_tide','m1_board','m1_nav','m1_obs','m1_vet','m1_rehab','m1_release'].includes(C.step)){ srSay([['reyes','Let\'s finish the manatee rescue first. She needs us!']]); return; }
   closeMenu(); if(n===1){ C.side='reef1'; if(!R.s1)R.s1='go'; srSave(); srCareerSync();
-    srSay([['reyes','Our reef survey is due. Two jobs. First: collect 2 small samples of each coral color (pink, orange and purple) for our recovery tanks. Thumb-sized clippings only, and only one from each colony.'],['reyes','Second: photograph the animals living on the reef: a parrotfish, a reef fish school, a green sea turtle, the nurse shark, a long-spined sea urchin, and our shy reef octopus. Point your camera at them when they\'re close.'],['reyes','Your snorkel air is limited, so plan your dives. The reef is northeast of the dock, so follow the beacon. Good luck!']]); }
+    srSay([['reyes','Our reef survey is due. Two jobs. First: collect 2 small samples of each coral color (pink, orange and purple) for our recovery tanks. Thumb-sized clippings only, and only one from each colony.'],['reyes','Second: photograph the animals living on the reef: a parrotfish, a reef fish school, a green sea turtle, the nurse shark, a long-spined sea urchin, and our shy reef octopus. Point your camera at them when they\'re close.'],['reyes','First, suit up: grab a wetsuit from the rack next to Mission Control (black, blue, red or yellow, your choice). It comes with a mask and snorkel. Your air is limited, so plan your dives. The reef is northeast of the dock. Good luck!']]); }
   else { C.side='reef2'; if(!R.s2)R.s2='lab'; srSave(); srCareerSync();
     srSay([['reyes','Last week\'s storm broke up a patch of reef. Today we restore it with the fragments you collected.'],['reyes','Start in the 🪸 Coral Nursery: look at a polyp under the microscope, then check which fragments are healthy enough to go back to the reef.']]); } }
 function srReefTick(dt){ const K=srK; if(K.diver){ const d=K.diver; d.ph+=dt; d.g.position.y+=Math.sin(d.ph*1.2)*0.003; d.R.legL.rotation.x=Math.sin(d.ph*3)*0.4; d.R.legR.rotation.x=-Math.sin(d.ph*3)*0.4; if(d.bubT>0){ d.bubT-=dt; if(d.bubT<=0&&d.bub){ d.g.remove(d.bub); d.bub=null; } } if(Math.random()<dt*2)burst(d.g.position.x-0.5,d.g.position.y+0.5,d.g.position.z-0.5,new THREE.Color(0xe8f8ff),1); }
   if(K.siteLife)srSiteLifeTick(dt); }
+
+// ================= WETSUITS =================
+// A rack by Mission Control with four wetsuits (black, blue, red, yellow). Put one on and you also get a dive mask and a
+// snorkel on the side of your head. The reef missions ask you to suit up first. Take it off at the rack.
+const SR_SUITS=[['black','Black','#1c1c22'],['blue','Blue','#1f5fd0'],['red','Red','#c8202a'],['yellow','Yellow','#f2c218']], SR_RACK=[60.3,121.5];
+function srSuitCol(){ const k=srCareer().wetsuit, s=SR_SUITS.find(q=>q[0]===k); return s?s[2]:null; }
+function srSuitLook(){ const c=srSuitCol(); return c?{top:'long',topC:c,bottom:'pants',bottomC:c,shoes:'boots',shoeC:'#111114',cape:'none',back:'none',belt:'none',hat:'none',glasses:'none',neck:'none',helm:'none',chest:'none',legs:'none',boots:'none'}:null; }
+function srRackBuild(K){ const G=SR.G, g=grp(K.root,SR_RACK[0],G,SR_RACK[1]), metal=mm(0x9aa0a8); K.rack={g,suits:{}};
+  for(const z of [-2.6,2.6])mb(g,0.08,2.6,0.08,metal,0,1.3,z); mb(g,0.08,0.08,5.4,metal,0,2.55,0); mb(g,0.7,0.06,5.6,mm(0x6a4a2a),0,0.05,0); // a rail on two posts
+  SR_SUITS.forEach(([k,,c],i)=>{ const s=grp(g,-0.05,0,-1.95+i*1.3), m=mm(new THREE.Color(c).getHex()), trim=mm(0x3a3a44); mb(s,0.04,0.12,0.5,metal,0,2.42,0); // a hanger
+      mb(s,0.12,0.7,0.5,m,0,1.98,0); mb(s,0.13,0.06,0.5,trim,0,2.3,0); for(const sz of[-1,1]){ const a=mb(s,0.1,0.66,0.13,m,0,1.98,sz*0.32); a.rotation.x=sz*0.2; mb(s,0.11,0.82,0.18,m,0,1.22,sz*0.12); } mb(s,0.12,0.05,0.52,trim,0,1.62,0); s.rotation.y=Math.PI/2*0; K.rack.suits[k]=s; });
+  const l=labelSprite('🤿 Wetsuits'); l.position.set(SR_RACK[0]-0.3,G+3.1,SR_RACK[1]); g.parent.add(l); srRackSync(); }
+function srRackSync(){ const K=srK; if(!K||!K.rack)return; const w=srCareer().wetsuit; for(const k in K.rack.suits)K.rack.suits[k].visible=k!==w; }
+function srSuitPick(){ if(document.pointerLockElement)document.exitPointerLock(); paused=true; const C=srCareer();
+  $('mbox').innerHTML='<h2>🤿 Choose a Wetsuit</h2><div class="say">A wetsuit keeps you warm in the water (a thin layer of water trapped against your skin warms up), and protects you from scrapes on the reef, jellyfish stings and sunburn. It comes with a <b>dive mask</b> and a <b>snorkel</b>.</div>'+
+    '<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px">'+SR_SUITS.map(([k,n,c])=>'<button class="mbtn" data-suit="'+k+'" style="height:64px;background:'+c+';color:'+(k==='yellow'?'#111':'#fff')+';border:3px solid '+(C.wetsuit===k?'#7fffa0':'rgba(255,255,255,.35)')+'">'+(C.wetsuit===k?'✅ ':'')+n+'</button>').join('')+'</div>'+
+    '<div class="row">'+(C.wetsuit?'<button class="mbtn gray" id="srSuitOff">Take it off</button>':'')+'<button class="mbtn gray" id="srSuitX">Close</button></div>';
+  $('modal').style.display='flex'; $('mbox').querySelectorAll('[data-suit]').forEach(b=>onClick(b,()=>{ C.wetsuit=b.dataset.suit; srSave(); closeMenu(); dressHero(); srRackSync(); srSfx('ding'); srHudDraw(); if(srK)srK.hudT=0; srCareerSync();
+      srToastBig('🤿 Suited up in the '+b.dataset.suit+' wetsuit, with your mask and snorkel. '+(C.side?'Off to the reef!':'Ready to dive!')); }));
+  if($('srSuitOff'))tap($('srSuitOff'),()=>{ C.wetsuit=null; srSave(); closeMenu(); dressHero(); srRackSync(); srCareerSync(); srToastBig('👕 Back in your own clothes. The wetsuit is back on the rack.'); });
+  tap($('srSuitX'),closeMenu); }
+// the mask and snorkel ride on the hero's head while the wetsuit is on
+let srSnorkelG=null;
+function srSnorkelSync(){ const on=curPlace()==='station'&&!!srK&&!!srCareer().wetsuit&&!(demo&&demo.sc); if(on===!!srSnorkelG)return;
+  if(!on){ srSnorkelG.parent&&srSnorkelG.parent.remove(srSnorkelG); srSnorkelG=null; return; }
+  const g=new THREE.Group(), blk=mm(0x18181c), lens=new THREE.MeshLambertMaterial({color:0x9ae0ff,transparent:true,opacity:0.55}), ye=mm(0xffd23a);
+  mb(g,0.5,0.08,0.5,blk,0,0.2,0); mb(g,0.42,0.2,0.05,blk,0,0.2,-0.255); mb(g,0.36,0.14,0.02,lens,0,0.21,-0.282); mb(g,0.08,0.06,0.04,blk,0,0.11,-0.27); // the mask: a strap, a frame, one wide window, a nose pocket
+  mb(g,0.06,0.62,0.06,ye,-0.29,0.42,0.0); mb(g,0.07,0.08,0.07,blk,-0.29,0.75,0.0); mb(g,0.06,0.06,0.22,ye,-0.29,0.1,-0.12); mb(g,0.2,0.06,0.06,blk,-0.19,0.06,-0.25); // the snorkel: a tube up the left side, round to a mouthpiece
+  head.add(g); srSnorkelG=g; }
 
 // ================= THE NOTEBOOK AND CAREER PAGE =================
 function srOpenBook(tab){ if(document.pointerLockElement)document.exitPointerLock(); paused=true; const C=srCareer(); tab=tab||'career';
@@ -14215,7 +14248,7 @@ function startStation(fresh){ const kit=mode==='survival'?{coins,owned:owned.sli
   mode='survival'; if(fresh||!loadPlace('station')){ newPlace('station',null); yaw=Math.PI/2; pitch=-0.1; }
   coins=kit.coins; owned=kit.owned; weapon=kit.weapon; arrows=cleanArrows(kit.arrows); hp=MAXHP; refreshWeapon(); updateHUD(); if(hadSave||fresh)saveNow(); hadSave=true;
   if(titleOn)hideTitle(); applyMode(); closeMenu(); }
-window.__sr={get K(){return srK;},career:()=>srCareer(),step:s=>srStep(s),labOpen:(k,e)=>srLabOpen(k,e),get L(){return srL;},action:()=>srAction(),startStation,srTideSet,srTideAt,srHours,srDrift,srField,srRho,SR,get dlg(){return srDlg;},dlgNext:()=>srDlgNext(),reset:()=>srReset(),ceremony:()=>srCeremony(),exam:()=>srExamStart(),survey:()=>srSurveyStart(),open:k=>srOpenBook(k), reef:()=>srReefC(), reefStart:n=>srReefStart(n), get target(){return target;},get tileCount(){return tileCount;}};
+window.__sr={get K(){return srK;},career:()=>srCareer(),step:s=>srStep(s),labOpen:(k,e)=>srLabOpen(k,e),get L(){return srL;},action:()=>srAction(),startStation,srTideSet,srTideAt,srHours,srDrift,srField,srRho,SR,get dlg(){return srDlg;},dlgNext:()=>srDlgNext(),reset:()=>srReset(),ceremony:()=>srCeremony(),exam:()=>srExamStart(),survey:()=>srSurveyStart(),open:k=>srOpenBook(k), suitPick:()=>srSuitPick(), reef:()=>srReefC(), reefStart:n=>srReefStart(n), get target(){return target;},get tileCount(){return tileCount;}};
 // ================= END OF SEA RESCUE =================
 petsLoad(); fishBagLoad(); hadSave=loadCurrent(); if(!hadSave) startStation();
 $('bCam').textContent=camMode===1?'👁 1st':'👁 3rd'; $('bCam').classList.toggle('on',camMode===3);
