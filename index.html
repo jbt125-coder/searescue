@@ -131,8 +131,8 @@
   body.title #title{display:flex} body.title .ui:not(#title):not(#modal):not(#toast){display:none!important}
   #title .tbox{text-align:center}
   #title #tGear{position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));pointer-events:auto;font-size:22px;padding:0;width:48px;height:48px;border-radius:12px;border:2px solid rgba(255,255,255,.4);background:rgba(20,24,32,.6);box-shadow:none;animation:none}
-  #title .tname{font:900 clamp(46px,11vw,96px)/1 'Trebuchet MS',Verdana,sans-serif;letter-spacing:2px;color:#f4f0e6;-webkit-text-stroke:2px #3a2a1a;
-    text-shadow:0 4px 0 #6aa83a,0 8px 0 #86603f,0 12px 0 #5a4030,0 18px 24px rgba(0,0,0,.6)}
+  #title .tname{font:900 clamp(46px,11vw,96px)/1 'Trebuchet MS',Verdana,sans-serif;letter-spacing:2px;color:#f4f0e6;-webkit-text-stroke:2px #0d2a44;
+    text-shadow:0 4px 0 #2a9ad8,0 8px 0 #1a6aa8,0 12px 0 #0d3a6a,0 18px 24px rgba(0,0,0,.6)}
   #title .tsub{margin-top:18px;font:800 clamp(17px,4vw,26px) sans-serif;color:#fff;text-shadow:0 2px 6px #000;letter-spacing:3px}
   #title .tbtns{display:flex;flex-direction:column;gap:10px;align-items:center;pointer-events:auto}
   #title button{font:900 clamp(20px,5vw,28px) sans-serif;padding:14px 34px;border-radius:14px;border:3px solid #fff;background:#3fa34d;color:#fff;box-shadow:0 6px 0 #22662c,0 10px 20px rgba(0,0,0,.4);cursor:pointer;animation:tpulse 1.6s ease-in-out infinite}
@@ -2081,62 +2081,62 @@ function pickFruit(f){ const {tr,sl}=f; aimFruit=null;
   toast(hp>before?'🍎 Yum! +1 heart':'🍎 Yum! (you were already at full health)'); queueSave(); }
 
 // ================= TITLE SCREEN =================
-// A live scene up in the sky: our hero fights his way to a rocket while skeletons shoot arrows at him.
+// A live scene up in the sky: the hero drives the research boat across the open ocean, dolphins leaping in front, meeting turtles, whales, buoys and pelicans along the way.
 const TT=new THREE.Vector3(48,300,48); let titleOn=false, titleA=0, hadSave=false, titleK=null;
 const titleRoot=new THREE.Group(); titleRoot.position.copy(TT); titleRoot.visible=false; scene.add(titleRoot);
-function buildTitle(){ titleRoot.clear(); const g=titleRoot, grass=lm(0x5fa03a), dirt=lm(0x86603f), stone=lm(0x8a8580), dk=lm(0x5a5654);
-  const add=(m,x,y,z)=>{ m.position.set(x,y,z); g.add(m); return m; };
-  for(let x=-9;x<=9;x++)for(let z=-9;z<=9;z++){ const d=Math.hypot(x,z); if(d>9.3)continue; const h=d<7?0:-(d-7)*0.6; add(box(1,1,1,grass),x,h-0.5,z); add(box(1,3,1,dirt),x,h-2.5,z); if(d>7.6)add(box(1,2,1,stone),x,h-5,z); } // a floating island
-  for(const [x,z,h] of [[-6,-3,2],[-5,4,3],[5,-6,2]])for(let y=0;y<h;y++)add(box(1,1,1,y===h-1?stone:dk),x,y+0.5,z); // rocks for the skeletons
-  for(const [x,z] of [[7,-6],[-7,-7]]){ for(let y=0;y<4;y++)add(box(1,1,1,lm(0x6b4a2a)),x,y+0.5,z); for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)for(let dy=0;dy<2;dy++)add(box(1,1,1,lm(0x3f8a2e)),x+dx,4+dy,z+dz); }
-  // a small apple tree where the rocket used to be
-  const R=new THREE.Group(); R.position.set(3,0,-3); g.add(R); const leaf=lm(0x3f8a2e), appleM=lm(0xd8232a);
-  for(let y=0;y<3;y++){ const t=box(0.6,1,0.6,lm(0x6b4a2a)); t.position.y=y+0.5; R.add(t); }
-  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)for(let dy=0;dy<2;dy++){ if(dy&&dx&&dz)continue; const l=box(1,1,1,leaf); l.position.set(dx,3.3+dy,dz); R.add(l); }
-  for(const [x,y,z] of [[1.55,3.2,0.3],[-0.4,3.0,1.55],[-1.55,3.6,-0.5],[0.5,3.9,-1.55],[1.1,4.4,1.1]]){ const ap=box(0.28,0.28,0.28,appleM); ap.position.set(x,y,z); R.add(ap); const st=box(0.05,0.12,0.05,lm(0x5a3a1a)); st.position.set(x,y+0.18,z); R.add(st); }
-  // our hero, with a diamond sword
-  const hero=new THREE.Group(); g.add(hero); hero.position.set(0,0,2.5);
-  const hr=dressRig(makeRig(hero),look), lL=hr.legL, lR=hr.legR, aL=hr.armL, aR=hr.armR; // wears the player's own outfit
-  const bow=weaponMesh('bow',false); bow.position.set(0,-0.62,-0.08); bow.rotation.x=-Math.PI/2; aL.add(bow); // an archer now
-  // skeletons with bows, and zombies coming at him
-  const skels=[]; for(const [x,y,z,tx,tz] of [[-6,2,-3,-2.5,-6.5],[-5,3,4,-7,1],[5,2,-6,6.5,-2]]){ const r=mobModel('skeleton'); r.root.position.set(x,y,z); r.bar.visible=false; g.add(r.root); r.armL.rotation.x=1.5; r.armR.rotation.x=1.5;
-    const post=box(0.14,1.5,0.14,lm(0x6b4a2a)); post.position.set(tx,0.75,tz); g.add(post); const disc=discMesh(0.5); disc.position.set(tx,1.75,tz); g.add(disc); disc.lookAt(TT.x+x,TT.y+y+1.5,TT.z+z); // its own bullseye
-    skels.push({r,t:0.6+Math.random()*1.5,tg:new THREE.Vector3(tx,1.75,tz),disc}); }
-  const mons=[{st:'wait',t:0.3,r:null},{st:'wait',t:2.4,r:null}]; // two monsters take turns walking up with a bullseye
-  const lucy=petMesh(petClean(Object.assign({id:9100},LUCY))); lucy.g.position.set(1.35,0,3.3); lucy.g.rotation.y=Math.PI+0.35; g.add(lucy.g); petSitPose(lucy); // Lucy sits beside him
-  titleK={hero,hr,lL,lR,aL,aR,skels,mons,arrows:[],shots:[],bits:[],R,t:0,aim:null,fireT:0,lucy}; }
-function updateTitle(dt){ const K=titleK; if(!K)return; K.t+=dt; animRig(K.hr,dt,0); titleA+=dt*0.12; const T=K.t, H=K.hero;
-  if(K.lucy){ const Lm=K.lucy; Lm.tail.rotation.y=Math.sin(T*9)*0.35; Lm.head.rotation.y=Math.sin(T*0.6)*0.45; Lm.head.rotation.z=Math.sin(T*0.37)*0.12; } // she wags and looks around
-  const rad=camera.aspect<1?17:12, ang=0.25+Math.sin(titleA)*0.6, cx=TT.x+Math.sin(ang)*rad, cz=TT.z+Math.cos(ang)*rad+2; camera.position.set(cx,TT.y+(camera.aspect<1?5:3.8),cz); camera.lookAt(TT.x+1,TT.y+(camera.aspect<1?3.2:2.6),TT.z-0.5); // further back on tall phone screens
-  // the hero shoots the bullseye a monster is carrying; hit monsters run away and a new one comes
-  const tg=K.mons.find(M=>M.st==='stand'); let face=Math.PI*0.85;
-  if(tg){ const P=tg.r.root.position; face=Math.atan2(-(P.x-H.position.x),-(P.z-H.position.z)); }
-  let d=face-H.rotation.y; while(d>Math.PI)d-=2*Math.PI; while(d<-Math.PI)d+=2*Math.PI; H.rotation.y+=d*Math.min(1,dt*6);
-  const aiming=!!tg; K.lL.rotation.x=0; K.lR.rotation.x=0; K.aL.rotation.x=aiming?1.5:0.2; K.aR.rotation.x=aiming?1.25:-0.1;
-  for(const M of K.mons){ M.t-=dt;
-    if(M.st==='wait'&&M.t<=0){ const types=['zombie','spider','orc','golem','troll','mummy','slime','wolf','lion','magma','skeleton'], type=types[Math.floor(Math.random()*types.length)];
-      const r=mobModel(type); r.bar.visible=false; titleRoot.add(r.root); const R0=MOBT[type].h, disc=discMesh(0.42); disc.position.set(0,Math.max(0.55,R0*0.55),-Math.max(0.45,MOBT[type].hw+0.18)); disc.rotation.y=Math.PI; r.body.add(disc);
-      if(r.armL&&type!=='wolf'&&type!=='lion'){ r.armL.rotation.x=1.3; r.armR.rotation.x=1.3; } // holding the target out in front
-      const a=(M===K.mons[0]?-1:1)*(0.5+Math.random()*0.7)-0.1; M.from=[H.position.x+Math.sin(a+Math.PI)*8.5,H.position.z+Math.cos(a+Math.PI)*8.5]; { const l=Math.hypot(M.from[0],M.from[1]); if(l>6.8){ M.from[0]*=6.8/l; M.from[1]*=6.8/l; } } /* stay on the island */ M.to=[H.position.x+Math.sin(a+Math.PI)*4.6,H.position.z+Math.cos(a+Math.PI)*4.6];
-      M.r=r; M.type=type; M.disc=disc; M.st='enter'; M.t=2; M.ph=0; for(let i=0;i<8;i++)K.bits.push({m:titleBit(0xffffff,M.from[0],0.6,M.from[1]),v:[(Math.random()-.5)*3,Math.random()*2,(Math.random()-.5)*3],life:0.6}); }
-    if(!M.r)continue; const P=M.r.root.position; M.ph+=dt*(M.st==='flee'?14:7);
-    if(M.st==='enter'){ const u=1-Math.max(0,M.t)/2; P.set(M.from[0]+(M.to[0]-M.from[0])*u,0,M.from[1]+(M.to[1]-M.from[1])*u); if(M.t<=0&&!K.mons.some(o=>o!==M&&o.st==='stand')){ M.st='stand'; M.t=0.9; } }
-    if(M.st==='stand'&&M.t<=0&&!M.shot){ M.shot=true; const o=H.position.clone().add(new THREE.Vector3(-Math.sin(H.rotation.y)*0.6,1.45,-Math.cos(H.rotation.y)*0.6)), w=new THREE.Vector3(); M.disc.getWorldPosition(w); w.sub(titleRoot.position);
-      const a=arrowMesh(false); titleRoot.add(a); K.shots.push({m:a,o,w,t:0,M}); }
-    if(M.st==='flee'){ P.x+=M.run[0]*dt*6; P.z+=M.run[1]*dt*6; if(Math.hypot(P.x,P.z)>7.4&&M.t>0.15){ M.t=0.15; for(let i=0;i<8;i++)K.bits.push({m:titleBit(0xffffff,P.x,0.6,P.z),v:[(Math.random()-.5)*3,Math.random()*2,(Math.random()-.5)*3],life:0.5}); } if(M.t<=0){ titleRoot.remove(M.r.root); M.r=null; M.st='wait'; M.t=0.5+Math.random()*0.8; M.shot=false; continue; } }
-    const mv=M.st==='enter'||M.st==='flee', look=M.st==='flee'?Math.atan2(-M.run[0],-M.run[1]):Math.atan2(-(H.position.x-P.x),-(H.position.z-P.z)); M.r.body.rotation.y=look; M.r.root.rotation.y=0;
-    const sw=mv?Math.sin(M.ph)*0.6:0; if(M.r.legL){ M.r.legL.rotation.x=sw; M.r.legR.rotation.x=-sw; } if(M.r.legs)for(const lg of M.r.legs)lg.rotation.y=mv?Math.sin(M.ph+lg.userData.i*1.6)*0.35:0;
-    if((M.type==='wolf'||M.type==='lion')&&M.r.armL){ M.r.armL.rotation.x=-sw; M.r.armR.rotation.x=sw; }
-    if(MOBT[M.type].hop){ M.r.root.position.y=mv?Math.abs(Math.sin(M.ph*0.7))*0.5:0; } }
-  for(let i=K.shots.length-1;i>=0;i--){ const S=K.shots[i]; S.t+=dt/0.32; const p=S.o.clone().lerp(S.w,Math.min(1,S.t)); p.y+=Math.sin(Math.min(1,S.t)*Math.PI)*0.25; S.m.position.copy(p); S.m.lookAt(S.w.clone().add(titleRoot.position)); S.m.rotateY(Math.PI);
-    if(S.t>=1){ titleRoot.remove(S.m); K.shots.splice(i,1); const M=S.M; if(M.disc){ M.disc.visible=false; for(let k=0;k<14;k++)K.bits.push({m:titleBit(k%2?0xff3030:0xffffff,S.w.x,S.w.y,S.w.z),v:[(Math.random()-.5)*4,Math.random()*3+1,(Math.random()-.5)*4],life:0.7}); }
-      const P=M.r.root.position, dx=P.x-H.position.x, dz=P.z-H.position.z, l=Math.hypot(dx,dz)||1; M.run=[dx/l,dz/l]; M.st='flee'; M.t=1.4; } }
-  for(const S of K.skels){ S.t-=dt; S.r.root.rotation.y=Math.atan2(-(S.tg.x-S.r.root.position.x),-(S.tg.z-S.r.root.position.z));
-    if(S.t<=0){ S.t=1.4+Math.random()*1.3; const a=arrowMesh(true); g2(a); const o=S.r.root.position.clone().add(new THREE.Vector3(0,1.5,0)), tg=S.tg.clone().add(new THREE.Vector3((Math.random()-.5)*0.4,(Math.random()-.5)*0.4,(Math.random()-.5)*0.4));
-      const d=tg.clone().sub(o), fl=d.length()/14; K.arrows.push({m:a,p:o,v:d.multiplyScalar(1/fl).add(new THREE.Vector3(0,0.5*7*fl,0)),life:fl,hit:tg}); S.r.armR.rotation.x=1.2; } else if(S.t<1)S.r.armR.rotation.x=1.5; }
-  for(let i=K.arrows.length-1;i>=0;i--){ const A=K.arrows[i]; A.life-=dt; A.v.y-=7*dt; A.p.addScaledVector(A.v,dt); A.m.position.copy(A.p); A.m.lookAt(A.p.clone().add(A.v).add(titleRoot.position)); A.m.rotateY(Math.PI);
-    if(A.life<=0){ titleRoot.remove(A.m); K.arrows.splice(i,1); if(A.hit)for(let k=0;k<8;k++)K.bits.push({m:titleBit(k%2?0xff3030:0xffd84a,A.hit.x,A.hit.y,A.hit.z),v:[(Math.random()-.5)*3,Math.random()*2+0.5,(Math.random()-.5)*3],life:0.5}); } } // thunk: right on the bullseye
-  for(let i=K.bits.length-1;i>=0;i--){ const b=K.bits[i]; b.life-=dt; b.v[1]-=4*dt; b.m.position.x+=b.v[0]*dt; b.m.position.y+=b.v[1]*dt; b.m.position.z+=b.v[2]*dt; if(b.life<=0){ titleRoot.remove(b.m); K.bits.splice(i,1); } } }
+function buildTitle(){ titleRoot.clear(); const g=titleRoot;
+  // the ocean: a wavy plane that follows the boat (the waves are worked out from world position, so it never jumps)
+  const geo=new THREE.PlaneGeometry(300,300,70,70); geo.rotateX(-Math.PI/2); const sea=new THREE.Mesh(geo,new THREE.MeshPhongMaterial({color:0x1678b4,specular:0x6ab8e8,shininess:40,flatShading:true,transparent:true,opacity:0.88})); g.add(sea);
+  const deep=new THREE.Mesh(new THREE.PlaneGeometry(300,300),new THREE.MeshBasicMaterial({color:0x0a3a5a})); deep.rotation.x=-Math.PI/2; deep.position.y=-3; g.add(deep);
+  // the boat, with the hero at the wheel
+  const boat=srBoatMesh(); g.add(boat); const wheel=new THREE.Group(); wheel.position.set(0.35,1.55,1.35); boat.add(wheel); mcyl(wheel,0.26,0.26,0.05,mm(0x2a2a2a),0,0,0,14).rotation.x=Math.PI/2.4; mb(boat,0.5,0.7,0.3,mm(0xe8eef4),0.35,1.1,1.3); // an outside helm behind the cabin
+  const hero=new THREE.Group(); hero.position.set(0.35,0.75,1.85); hero.scale.setScalar(0.9); boat.add(hero); const hr=dressRig(makeRig(hero),look);
+  const dol=[0,1,2].map(i=>{ const d=seaDolphin(g); d.g.scale.setScalar(1.3); return {o:d,side:[-1.8,1.8,0][i],ahead:7+i*2.5,ph:i*1.7,jt:0.3+i*0.7,j:-1}; });
+  titleK={hr,hero,sea,deep,boat,wheel,dol,x:0,z:0,h:0,th:0,turnT:6,t:0,things:[],spawnT:2,wake:[],cam:null,next:0}; srTitlePlace(); }
+// the waves, anywhere
+function srWave(x,z,t){ return Math.sin(x*0.18+t*1.3)*0.3+Math.sin(z*0.23-t*1.1)*0.24+Math.sin((x+z)*0.09+t*0.7)*0.35; }
+// a few things to meet along the way, set down ahead of the boat and a little to one side
+const SR_TITLE_THINGS=['dolphins','turtle','buoy','whale','pelicans','research','turtle','island','buoy','whale'];
+function srTitlePlace(){ const K=titleK, kind=SR_TITLE_THINGS[K.next++%SR_TITLE_THINGS.length], fx=-Math.sin(K.h), fz=-Math.cos(K.h), side=(Math.random()<0.5?-1:1)*(kind==='island'?22:kind==='whale'?14:7+Math.random()*5), ahead=kind==='whale'?60:45;
+  const x=K.x+fx*ahead-fz*side, z=K.z+fz*ahead+fx*side, o={kind,x,z,t:0,h:Math.random()*6,g:new THREE.Group()}; titleRoot.add(o.g); o.g.position.set(x,0,z);
+  if(kind==='turtle'){ const m=srTurtleMesh(o.g); m.g.scale.setScalar(1.8); o.m=m; }
+  if(kind==='whale'){ const m=seaWhale(o.g); m.g.scale.setScalar(1.3); o.m=m; o.h=K.h+(Math.random()<0.5?0.4:-0.4); }
+  if(kind==='buoy'||kind==='research'){ const red=Math.random()<0.5, c=kind==='research'?0xffd23a:red?0xd8202a:0x1a9a3a; mcyl(o.g,0.6,0.75,1.4,mm(c),0,0.4,0,12); if(kind==='research'){ mb(o.g,0.08,2.2,0.08,mm(0x888888),0,2,0); mb(o.g,0.9,0.05,0.6,mm(0x2a3a6a),0,1.4,0).rotation.z=0.4; const f=mb(o.g,0.7,0.45,0.03,mm(0xff6a1a),0.38,2.8,0); o.flag=f; } else { const top=new THREE.Mesh(red?new THREE.ConeGeometry(0.5,1.1,10):new THREE.CylinderGeometry(0.45,0.45,0.9,10),mm(c)); top.position.y=1.6; o.g.add(top); } o.lamp=msph(o.g,0.13,new THREE.MeshBasicMaterial({color:kind==='research'?0xffffff:red?0xff5050:0x50ff70}),0,kind==='research'?3.15:2.3,0); }
+  if(kind==='pelicans'){ o.birds=[0,1,2,3].map(i=>{ const b=srBirdMesh(o.g); b.g.scale.setScalar(1.3); b.g.position.set(i*1.6,9+i*0.4,i*1.8); return b; }); o.g.rotation.y=K.h+Math.PI/2*(side>0?1:-1); }
+  if(kind==='island'){ const sand=mm(0xe8d8a0), mound=msph(o.g,6,sand,0,-3.6,0,1.4,1,1.1); for(const [px,pz] of [[-2,0],[1.5,1.5],[2.5,-2]]){ const tr=grp(o.g,px,1.6,pz); for(let k=0;k<6;k++)mb(tr,0.4,0.9,0.4,mm(0x8a6a3a),k*0.12,k*0.85,0); for(let a=0;a<6;a++){ const l=mb(tr,0.35,0.1,2.6,mm(0x3f9a3a),0.7,5.3,0); l.rotation.y=a; l.rotation.x=0.35; l.geometry.translate(0,0,1.2); } } }
+  if(kind==='dolphins'){ o.pod=[0,1].map(i=>{ const d=seaDolphin(o.g); d.g.scale.setScalar(1.3); return {d,ph:i*1.1}; }); }
+  K.things.push(o); }
+function updateTitle(dt){ const K=titleK; if(!K)return; K.t+=dt; const T=K.t;
+  // steer: hold a course, then slowly turn onto a new one
+  K.turnT-=dt; if(K.turnT<=0){ K.turnT=9+Math.random()*7; K.th=K.h+(Math.random()<0.5?-1:1)*(0.5+Math.random()*1.1); }
+  let dh=K.th-K.h; K.h+=Math.max(-0.18,Math.min(0.18,dh))*dt; const sp=5.5, fx=-Math.sin(K.h), fz=-Math.cos(K.h); K.x+=fx*sp*dt; K.z+=fz*sp*dt;
+  // the sea
+  const P=K.sea.geometry.attributes.position, sx=Math.round(K.x/4)*4, sz=Math.round(K.z/4)*4; K.sea.position.set(sx,0,sz); K.deep.position.set(sx,-3,sz);
+  for(let i=0;i<P.count;i++){ P.setY(i,srWave(P.getX(i)+sx,P.getZ(i)+sz,T)); } P.needsUpdate=true; K.sea.geometry.computeVertexNormals();
+  // the boat rides the waves
+  const B=K.boat, wy=srWave(K.x,K.z,T), wf=srWave(K.x+fx*2,K.z+fz*2,T), wr=srWave(K.x-fz*1,K.z+fx*1,T); B.position.set(K.x,wy-0.25,K.z); B.rotation.set((wf-wy)*0.35,K.h,(wr-wy)*0.4-dh*0.15,'YXZ');
+  K.wheel.rotation.z=-dh*2; animRig(K.hr,dt,0); K.hr.armL.rotation.x=K.hr.armR.rotation.x=1.25; K.hr.head.rotation.y=Math.sin(T*0.4)*0.5;
+  // the wake: white foam left behind
+  if(Math.random()<dt*18){ const s=(Math.random()-0.5)*2; K.wake.push({m:titleBit(0xf4fbff,K.x-fx*3.4+fz*s,wy,K.z-fz*3.4-fx*s),life:1.6,v:[fz*s*0.8,0.6,-fx*s*0.8]}); }
+  for(let i=K.wake.length-1;i>=0;i--){ const w=K.wake[i]; w.life-=dt; w.v[1]-=2*dt; w.m.position.x+=w.v[0]*dt; w.m.position.y=Math.max(srWave(w.m.position.x,w.m.position.z,T),w.m.position.y+w.v[1]*dt); w.m.position.z+=w.v[2]*dt; w.m.scale.setScalar(Math.max(0.05,w.life)); if(w.life<=0){ titleRoot.remove(w.m); K.wake.splice(i,1); } }
+  // dolphins riding the bow wave, leaping out in front
+  for(const d of K.dol){ d.ph+=dt; const lx=d.side+Math.sin(d.ph*0.7)*0.8, la=d.ahead+Math.sin(d.ph*0.5)*1.2, x=K.x+fx*la-fz*lx, z=K.z+fz*la+fx*lx; let y=srWave(x,z,T)-0.9, pitch=0;
+    d.jt-=dt; if(d.jt<=0&&d.j<0){ d.j=0; } if(d.j>=0){ d.j+=dt/1.2; const u=d.j; y+=Math.sin(u*Math.PI)*3.2+0.4; pitch=Math.cos(u*Math.PI)*0.9; if(u>=1){ d.j=-1; d.jt=0.4+Math.random()*1.6; for(let k=0;k<8;k++)K.wake.push({m:titleBit(0xffffff,x,y,z),life:0.8,v:[(Math.random()-.5)*3,2+Math.random()*2,(Math.random()-.5)*3]}); } if(u<0.05&&!d.sp){ d.sp=1; for(let k=0;k<6;k++)K.wake.push({m:titleBit(0xffffff,x,y,z),life:0.7,v:[(Math.random()-.5)*2,2+Math.random()*2,(Math.random()-.5)*2]}); } if(u>0.5)d.sp=0; }
+    d.o.g.position.set(x,y,z); d.o.g.rotation.set(pitch,K.h,0,'YXZ'); d.o.tail.rotation.x=Math.sin(d.ph*7)*0.35; }
+  // things along the way
+  K.spawnT-=dt; if(K.spawnT<=0){ K.spawnT=6+Math.random()*3; srTitlePlace(); }
+  for(let i=K.things.length-1;i>=0;i--){ const o=K.things[i]; o.t+=dt; const G=o.g, wy2=srWave(G.position.x,G.position.z,T);
+    if(o.kind==='turtle'){ o.x+=-Math.sin(o.h)*0.8*dt; o.z+=-Math.cos(o.h)*0.8*dt; G.position.set(o.x,wy2-0.25+Math.sin(o.t*0.8)*0.12,o.z); o.m.g.rotation.y=o.h; for(const {f,s} of o.m.fl)f.rotation.z=s*Math.sin(o.t*2.2)*0.5; }
+    if(o.kind==='whale'){ o.x+=-Math.sin(o.h)*2*dt; o.z+=-Math.cos(o.h)*2*dt; const cyc=(o.t%9)/9, up=Math.sin(cyc*Math.PI*2); G.position.set(o.x,wy2-1.6+Math.max(-1.5,up)*1.2,o.z); o.m.g.rotation.set(Math.cos(cyc*Math.PI*2)*0.15,o.h,0,'YXZ'); o.m.tail.rotation.x=Math.sin(o.t*1.2)*0.3;
+      if(up>0.9&&Math.random()<dt*14){ const fx2=-Math.sin(o.h), fz2=-Math.cos(o.h); K.wake.push({m:titleBit(0xffffff,o.x+fx2*2.4*1.3+(Math.random()-.5)*0.4,wy2+1.2,o.z+fz2*2.4*1.3+(Math.random()-.5)*0.4),life:1.1,v:[(Math.random()-.5)*0.8,5+Math.random()*2,(Math.random()-.5)*0.8]}); } } // the spout
+    if(o.kind==='buoy'||o.kind==='research'){ G.position.y=wy2-0.3; G.rotation.set(Math.sin(o.t*1.3)*0.12,0,Math.cos(o.t*1.1)*0.12); o.lamp.visible=Math.sin(o.t*4)>0; if(o.flag)o.flag.rotation.y=Math.sin(o.t*5)*0.3; }
+    if(o.kind==='pelicans'){ G.translateX(6*dt); for(const b of o.birds){ for(const {wg,s} of b.wings)wg.rotation.z=s*Math.sin(o.t*5+b.g.position.x)*0.45; } }
+    if(o.kind==='island')G.position.y=0;
+    if(o.kind==='dolphins'){ for(const p of o.pod){ p.ph+=dt; const cyc=(p.ph%2.4)/2.4; p.d.g.position.set(p.ph*3.2%40-20,wy2-1+Math.max(0,Math.sin(cyc*Math.PI*2))*2.4,p.ph===0?0:Math.sin(p.ph)*0.8); p.d.g.rotation.set(Math.cos(cyc*Math.PI*2)*0.8,-Math.PI/2,0,'YXZ'); p.d.tail.rotation.x=Math.sin(p.ph*7)*0.35; } G.rotation.y=o.h; }
+    const dx=G.position.x-K.x, dz=G.position.z-K.z; if(dx*fx+dz*fz<-40||Math.hypot(dx,dz)>120){ titleRoot.remove(G); K.things.splice(i,1); } }
+  // the camera: behind and a little to the side, swinging slowly, looking out over the bow
+  const tall=camera.aspect<1, sw=tall?0.45+Math.sin(T*0.09)*0.3:0.75+Math.sin(T*0.09)*0.45, back=tall?19:13, up=tall?4.6:3.4, cx=K.x-fx*back*Math.cos(sw)+fz*back*Math.sin(sw)*-1, cz=K.z-fz*back*Math.cos(sw)-fx*back*Math.sin(sw)*-1;
+  camera.position.set(TT.x+cx,TT.y+up+wy*0.3,TT.z+cz); const la=tall?3.5:7; camera.lookAt(TT.x+K.x+fx*la,TT.y+(tall?-0.6:-0.9),TT.z+K.z+fz*la); }
 function g2(m){ titleRoot.add(m); }
 const titleBitGeo=new THREE.BoxGeometry(0.16,0.16,0.16), titleBitMats={};
 const cfxMat=c=>titleBitMats[c]||(titleBitMats[c]=new THREE.MeshBasicMaterial({color:c}));
@@ -5342,7 +5342,7 @@ function updatePlayer(dt){
   if(riding())return rideUpdate(dt);
   if(mansionK&&mansionK.danceT>0){ $('tint').style.opacity=0; mansionK.danceT-=dt; if(mansionK.danceT<=0&&mansionK.camWas){ camMode=mansionK.camWas; mansionK.camWas=0; } if(demo){ demoInput(dt); if(!demo.user)demoPilot(dt); } pl.v=[0,0,0]; return {hs:0}; } // dancing in the pool after the slide
   if(odyK&&odyK.ride)return odRideUpdate(dt); // sailing a ship on the Odyssey's sea
-  if(srK&&srK.boat&&srK.boat.ride)return srBoatUpdate(dt); // driving the research boat
+  if(srK&&srK.ride)return srBoatUpdate(dt); // at the helm of the research boat or the wave runner
   if(mxK&&mxK.heli&&mxK.heli.ride)return mxHeliUpdate(dt);
   if(brK&&brK.spin&&brK.spin.ride)return brSpinUpdate(dt);
   if(wfK&&wfK.boat&&wfK.boat.ride)return wfBoatUpdate(dt); // sailing a Viking longship
@@ -5370,7 +5370,7 @@ function updatePlayer(dt){
     else if(up&&!pl.upWas&&!pl.onGround&&!pl.dj&&!auto){ pl.dj=true; pl.v[1]=9.2; burst(pl.p[0]-0.5,pl.p[1],pl.p[2]-0.5,new THREE.Color(0xf2f6ff),10); snd(()=>{ tone('sine',520,980,0.12,0.06); noise(2500,0.12,0.05,'highpass'); }); } // double jump: let go and press jump again in mid-air
     if(pl.v[1]<-30)pl.v[1]=-30; }
   pl.upWas=up;
-  edgeOpen=mode==='survival'; physStep(pl,dt);
+  const srY0=pl.p[1]; edgeOpen=mode==='survival'; physStep(pl,dt); if(srK)srDeckCollide(srY0);
   if(!fly && pl.wall && pl.onGround && m>0.2){
     const dx=(-s*fwd+c*str), dz=(-c*fwd-s*str), l=Math.hypot(dx,dz)||1;
     if(!boxHits(pl.p[0]+dx/l*0.35,pl.p[1]+1.05,pl.p[2]+dz/l*0.35,pl.hw,pl.h)) pl.v[1]=8.6;
@@ -13041,7 +13041,7 @@ const SR={SEA:12,G:15,
   st:{curr:[32.5,104.5],cor:[44.5,104.5],tide:[32.5,121.5],dens:[44.5,121.5],exam:[55.5,104.5],mc:[55.5,122.2]},
   reyes:[56.5,113.5], spawn:[59.5,113.5],
   dock:{z0:112,z1:114,x0:66,x1:118,head:[112,118,107,119]},
-  boatHome:[109.5,121.5], tideBoard:[74.5,110.6], captain:[106.5,111.5],
+  boatHome:[109.5,121.5], jetHome:[104.5,118.5], tideBoard:[74.5,110.6], captain:[106.5,111.5],
   pools:{man:[28,38,138,148],tur:[42,48,138,146],dol:[52,62,138,152]}, vet:[49.5,155.5],
   channel:{x0:119,x1:126,z0:158,z1:170}, bar:{z0:159,z1:168},
   reef:[178,82], lagoon:[160,212], manSite:[152.5,206.5], tower:[70,98], wx:[66.5,131.5], heli:[8,20,134,146]};
@@ -13174,10 +13174,10 @@ function buildStationLife(){ clearStationLife(); const root=new THREE.Group(); s
   K.okafor=srNpc(root,'okafor',SR.vet[0],SR.vet[1],0,'Dr. Sam Okafor (vet)'); K.npcs.push(K.okafor);
   for(const [key,pts,name] of [['tech1',[[30,110],[40,112],[50,108],[38,118]],'Priya (lab tech)'],['tech2',[[46,140],[56,136],[34,152],[44,132]],'Marcus (aquarist)']]){ const a=srNpc(root,key,pts[0][0],pts[0][1],0,name); a.path=pts; a.pi=0; a.wait=2; K.techs.push(a); K.npcs.push(a); }
   // the research boat
-  K.boat={g:srBoatMesh(),x:SR.boatHome[0],z:SR.boatHome[1],h:Math.PI,vx:0,vz:0,ride:false,ph:0}; root.add(K.boat.g);
+  srCraftsInit(K);
   K.beacon=srBeacon(root); K.beacon.visible=false;
   srSeaBuild(K); srCareerWorld(K); dressHero(); }
-function clearStationLife(){ const K=srK; if(!K)return; if(K.boat&&K.boat.ride)srHopOff(true); K.cam=null; srCareerWorldClear(K); scene.remove(K.root); K.root.traverse(o=>{ if(o.geometry)o.geometry.dispose(); if(o.material)for(const m of [].concat(o.material))if(m.userData.own||o.isSprite){ if(m.map)m.map.dispose(); m.dispose(); } }); srK=null; srHud(false); scene.fog.near=60; scene.fog.far=150; dressHero(); }
+function clearStationLife(){ const K=srK; if(!K)return; if(K.ride)srHopOff(true); document.body.classList.remove('srboat'); K.cam=null; srCareerWorldClear(K); scene.remove(K.root); K.root.traverse(o=>{ if(o.geometry)o.geometry.dispose(); if(o.material)for(const m of [].concat(o.material))if(m.userData.own||o.isSprite){ if(m.map)m.map.dispose(); m.dispose(); } }); srK=null; srHud(false); scene.fog.near=60; scene.fog.far=150; dressHero(); }
 
 // --- the sea: seagrass meadows, fish schools, dolphins, turtles, a nurse shark, stingrays, pelicans and manatees
 // a little fish, facing -z: a rounded body, a forked tail, a dorsal fin, side fins and dark eyes (vertex colours, tinted per fish)
@@ -13242,7 +13242,7 @@ function srWaterTop(){ return SR.SEA+(srK&&srK.tideHigh===false?0:1)-0.12; }
 // One game hour passes every 20 real seconds. The Moon goes round its phases in 29.5 days; the tide here is semidiurnal
 // (two highs and two lows a lunar day, 24 h 50 min), and its size follows the Moon: spring tides near new and full Moon,
 // neap tides near the quarters. Heights are in metres above mean sea level.
-const SR_HOUR=20, SR_LUNAR=29.53, SR_TIDE_P=12.42;
+const SR_HOUR=60, SR_LUNAR=29.53, SR_TIDE_P=12.42;
 function srClockInit(){ const C=srCareer(); if(!(C.clock>0))C.clock=24*3.0+7.5; } // day 3 of the lunar month, 7:30 in the morning
 function srHours(){ return srCareer().clock; }
 function srMoonAge(h){ return ((h/24)%SR_LUNAR+SR_LUNAR)%SR_LUNAR; } // days since new moon
@@ -13250,7 +13250,9 @@ function srTideAmp(h){ const th=srMoonAge(h)/SR_LUNAR*Math.PI*2; return 0.45+0.2
 function srTideAt(h){ return srTideAmp(h)*Math.cos(2*Math.PI*(h-1.5)/SR_TIDE_P); }
 function srPhaseName(age){ const f=age/SR_LUNAR; const N=[[0.03,'New Moon 🌑'],[0.22,'Waxing Crescent 🌒'],[0.28,'First Quarter 🌓'],[0.47,'Waxing Gibbous 🌔'],[0.53,'Full Moon 🌕'],[0.72,'Waning Gibbous 🌖'],[0.78,'Third Quarter 🌗'],[0.97,'Waning Crescent 🌘'],[1.01,'New Moon 🌑']]; for(const [a,nm] of N)if(f<a)return nm; return 'New Moon 🌑'; }
 function srTimeStr(h){ const d=Math.floor(h/24)+1, hh=Math.floor(h%24), mm2=Math.floor((h%1)*60); return 'Day '+d+', '+((hh%12)||12)+':'+String(mm2).padStart(2,'0')+(hh<12?' am':' pm'); }
-function srClockTick(dt){ const C=srCareer(); C.clock+=dt/SR_HOUR; const K=srK, h=C.clock; K.tide=srTideAt(h); if(K.tideHigh===null||(K.tide>0.03&&!K.tideHigh)||(K.tide<-0.03&&K.tideHigh))srTideSet(K.tide>0);
+function srTideLock(){ const C=srCareer(); return C.m1&&typeof C.m1.tideLock==='number'&&['m1_board','m1_nav','m1_obs','m1_vet'].includes(C.step)?C.m1.tideLock:null; } // your planned tide holds for the whole rescue
+function srTideNow(h){ const L=srTideLock(); return L!==null?L:srTideAt(h===undefined?srHours():h); }
+function srClockTick(dt){ const C=srCareer(); C.clock+=dt/SR_HOUR; const K=srK, h=C.clock; K.tide=srTideNow(h); if(K.tideHigh===null||(K.tide>0.03&&!K.tideHigh)||(K.tide<-0.03&&K.tideHigh))srTideSet(K.tide>0);
   // the sky: dawn, day, dusk and night
   const hr=h%24, sunUp=Math.max(0,Math.min(1,Math.min((hr-5.2)/1.6,(19.6-hr)/1.6))), dusk=Math.max(0,1-Math.abs(hr-18.9)/1.3)+Math.max(0,1-Math.abs(hr-6)/1.1);
   const day=new THREE.Color(0x8fd8f8), night=new THREE.Color(0x0a1430), gold=new THREE.Color(0xf2a272); const c=night.clone().lerp(day,sunUp).lerp(gold,Math.min(0.6,dusk*0.6));
@@ -13261,35 +13263,133 @@ function srClockTick(dt){ const C=srCareer(); C.clock+=dt/SR_HOUR; const K=srK, 
   for(const cl of clouds)cl.visible=sunUp>0.3;
   if(K.board&&(K.board.t-=dt)<=0){ K.board.t=1; srBoardDraw(); } }
 function srBoardDraw(){ const B=srK.board, x=B.c.getContext('2d'), h=srHours(), w=256, ht=160; x.fillStyle='#0d2a44'; x.fillRect(0,0,w,ht); x.fillStyle='#fff'; x.font='bold 18px sans-serif'; x.textAlign='left'; x.fillText('TIDE BOARD',10,22);
-  x.font='13px sans-serif'; x.fillText(srTimeStr(h),10,42); x.fillText(srPhaseName(srMoonAge(h)),10,60); const t=srTideAt(h); x.font='bold 16px sans-serif'; x.fillStyle=t>=0.3?'#7fffa0':'#ffb070'; x.fillText('Now: '+(t>=0?'+':'')+t.toFixed(2)+' m',10,82);
-  x.strokeStyle='#5aa8ff'; x.lineWidth=2; x.beginPath(); for(let i=0;i<=24;i++){ const v=srTideAt(h+i), px=10+i*9.8, py=125-v*36; if(i)x.lineTo(px,py); else x.moveTo(px,py); } x.stroke();
+  x.font='13px sans-serif'; x.fillText(srTimeStr(h),10,42); x.fillText(srPhaseName(srMoonAge(h)),10,60); const t=srTideNow(h), lock=srTideLock()!==null; x.font='bold 16px sans-serif'; x.fillStyle=t>=0.3?'#7fffa0':'#ffb070'; x.fillText('Now: '+(t>=0?'+':'')+t.toFixed(2)+' m'+(lock?' 🔒':''),10,82);
+  x.strokeStyle='#5aa8ff'; x.lineWidth=2; x.beginPath(); for(let i=0;i<=24;i++){ const v=lock?t:srTideAt(h+i), px=10+i*9.8, py=125-v*36; if(i)x.lineTo(px,py); else x.moveTo(px,py); } x.stroke();
   x.strokeStyle='rgba(127,255,160,.7)'; x.setLineDash([4,3]); x.beginPath(); x.moveTo(10,125-0.3*36); x.lineTo(246,125-0.3*36); x.stroke(); x.setLineDash([]); x.fillStyle='#ffd84a'; x.beginPath(); x.arc(10,125-t*36,4,0,7); x.fill();
-  x.fillStyle='#bcd'; x.font='11px sans-serif'; x.fillText('next 24 h · dashed = boat can cross the channel',10,154); B.tx.needsUpdate=true; }
+  x.fillStyle='#bcd'; x.font='11px sans-serif'; x.fillText(lock?'🔒 held at your planned tide until the rescue':'next 24 h · dashed = boat can cross the channel',10,154); B.tx.needsUpdate=true; }
 
-// ================= THE RESEARCH BOAT =================
-function srBoatWater(x,z){ x=Math.floor(x); z=Math.floor(z); return inB(x,SR.SEA-1,z)&&get(x,SR.SEA-1,z)===ID.water&&!solidAt(x,SR.SEA,z)&&!solidAt(x,SR.SEA+1,z); }
-function srBoatFits(x,z,h){ for(const k of [-2.6,0,2.6])for(const s of [-0.9,0.9]){ const px=x-Math.sin(h)*k+Math.cos(h)*s, pz=z-Math.cos(h)*k-Math.sin(h)*s; if(!srBoatWater(px,pz))return false; } return true; }
+// ================= THE RESEARCH BOAT AND THE WAVE RUNNER =================
+// Real helm controls: a steering wheel turns the rudder, and a throttle lever runs from full astern through neutral to full
+// ahead. The boat has momentum, coasts to a stop, and only steers while water flows past the rudder (so it steers the
+// other way in reverse, and not at all when stopped). Hit something hard and it's a crash: Captain Leo comes out to help.
+const SR_CRAFT={boat:{name:'R/V Tethys',icon:'🚤',vmax:8,vrev:2.6,acc:0.45,turn:0.11,crash:3.2,need:0.30,len:[-2.6,0,2.6],wid:0.9,deep:true,seat:[0,0.37,1.7]},
+  jet:{name:'the wave runner',icon:'🌊',vmax:13,vrev:2,acc:1.2,turn:0.19,crash:5,need:0.0,len:[-1,0,1],wid:0.45,deep:false,seat:[0,0.3,0.45]}};
+const SR_NEED=SR_CRAFT.boat.need; // the boat needs this much tide (m above mean sea level) to get through the channel
+function srJetMesh(){ const g=new THREE.Group(), wh=mm(0xf4f6f8), ye=mm(0xffc21a), dk=mm(0x2a2a2a), add=(...a)=>mb(g,...a);
+  add(0.95,0.45,2.3,wh,0,0.22,0.1); add(0.97,0.14,2.32,ye,0,0.38,0.1); const nose=add(0.8,0.4,0.7,wh,0,0.26,-1.2); nose.rotation.x=-0.25; nose.scale.set(0.85,1,1);
+  add(0.42,0.22,1.0,dk,0,0.58,0.4); add(0.12,0.5,0.12,dk,0,0.7,-0.45).rotation.x=-0.4; add(0.85,0.07,0.07,dk,0,0.95,-0.55); for(const s of[-1,1])add(0.14,0.1,0.1,mm(0x111111),s*0.42,0.95,-0.55);
+  const ws=add(0.5,0.25,0.04,new THREE.MeshLambertMaterial({color:0x9ad8ff,transparent:true,opacity:0.6}),0,0.82,-0.75); ws.rotation.x=-0.6; add(0.3,0.12,0.2,dk,0,0.12,1.25); return g; }
+function srCraftsInit(K){ const mk=(type,g,x,z,h)=>{ K.root.add(g); return {type,S:SR_CRAFT[type],g,x,z,h,v:0,thr:0,rud:0,ride:false,ph:Math.random()*6,home:[x,z,h]}; };
+  K.boat=mk('boat',srBoatMesh(),SR.boatHome[0],SR.boatHome[1],Math.PI); K.jet=mk('jet',srJetMesh(),SR.jetHome[0],SR.jetHome[1],Math.PI); K.crafts=[K.boat,K.jet]; K.ride=null; srJetShow(); }
+function srJetShow(){ if(srK)srK.jet.g.visible=!!srCareer().jetOK||srK.jet.ride||!!(srK.help&&srK.help.other===srK.jet); }
+function srCraftsHome(){ const K=srK; if(!K)return; if(K.ride)srHopOff(true); for(const c of K.crafts){ c.x=c.home[0]; c.z=c.home[1]; c.h=c.home[2]; c.v=c.thr=c.rud=0; c.dmg=0; } }
+function srWaterOK(x,z,deep){ x=Math.floor(x); z=Math.floor(z); if(!inB(x,SR.SEA,z)||solidAt(x,SR.SEA+1,z))return false; if(get(x,SR.SEA-1,z)===ID.water&&!solidAt(x,SR.SEA,z))return true; return !deep&&get(x,SR.SEA,z)===ID.water; }
+function srCraftFits(c,x,z,h){ for(const k of c.S.len)for(const s of [-c.S.wid,c.S.wid]){ const px=x-Math.sin(h)*k+Math.cos(h)*s, pz=z-Math.cos(h)*k-Math.sin(h)*s; if(!srWaterOK(px,pz,c.S.deep))return false; } return true; }
 function srInChannel(x,z){ const c=SR.channel; return x>=c.x0-1&&x<=c.x1+1&&z>=c.z0&&z<=c.z1; }
-function srBoard(){ const K=srK, b=K.boat; b.ride=true; K.camWas=camMode; if(camMode!==3){ camMode=3; $('bCam').textContent='👁 3rd'; $('bCam').classList.add('on'); } b.vx=b.vz=0; pl.v=[0,0,0]; yaw=b.h; srSfx('motor'); toast(IS_TOUCH?'🚤 Drag to steer where you look. Tap ⬆ Jump to step off.':'🚤 W/S and A/D to drive, the mouse to look. Space or E to step off.'); srCareerEvent('board'); }
-function srHopOff(quiet){ const K=srK, b=K&&K.boat; if(!b||!b.ride)return; b.ride=false; if(K.camWas===1){ camMode=1; $('bCam').textContent='👁 1st'; $('bCam').classList.remove('on'); } K.camWas=0; const c=Math.cos(b.h), sn=Math.sin(b.h); let best=null; // step onto the dock if it's close, otherwise into the water beside the boat
-  for(let r=1;r<=5&&!best;r++)for(let a=0;a<16&&!best;a++){ const x=b.x+Math.cos(a/16*Math.PI*2)*r*1.2, z=b.z+Math.sin(a/16*Math.PI*2)*r*1.2, X=Math.floor(x), Z=Math.floor(z), y=standY(X,Z); if(y>=SR.SEA+1&&!solidAt(X,y,Z)&&!solidAt(X,y+1,Z))best=[X+0.5,y,Z+0.5]; }
-  pl.p=best||[b.x+c*2.2,SR.SEA+0.3,b.z-sn*2.2]; pl.v=[0,best?0:3,0]; if(!quiet)srSfx(best?'step':'splash'); srCareerEvent('hopoff'); }
-function srBoatUpdate(dt){ const K=srK, b=K.boat; let ix=joy.x, iz=joy.y; if(keys.KeyW||keys.ArrowUp)iz-=1; if(keys.KeyS||keys.ArrowDown)iz+=1; if(keys.KeyA||keys.ArrowLeft)ix-=1; if(keys.KeyD||keys.ArrowRight)ix+=1;
-  const P=padRead(); ix+=P.lx; iz+=P.ly; const c=Math.cos(yaw), sn=Math.sin(yaw), fwd=-iz, V=9; b.vx+=((-sn*fwd+c*ix)*V-b.vx)*Math.min(1,dt*1.1); b.vz+=((-c*fwd-sn*ix)*V-b.vz)*Math.min(1,dt*1.1);
-  const sp=Math.hypot(b.vx,b.vz); if(sp>0.3){ let dh=Math.atan2(-b.vx,-b.vz)-b.h; while(dh>Math.PI)dh-=2*Math.PI; while(dh<-Math.PI)dh+=2*Math.PI; b.h+=dh*Math.min(1,dt*1.8); }
-  const nx=b.x+b.vx*dt, nz=b.z+b.vz*dt; let ok=srBoatFits(nx,nz,b.h);
-  if(ok&&srInChannel(nx,nz)&&K.tide<SR_NEED){ ok=false; if(!(K.shallowT>0)){ K.shallowT=3; srSfx('scrape'); srToastBig('⚠️ Too shallow! The tide is '+(K.tide>=0?'+':'')+K.tide.toFixed(2)+' m and the boat needs at least +'+SR_NEED.toFixed(2)+' m to cross the channel. Check the tide board and come back when the water is higher.'); srCareerEvent('aground'); } }
-  if(ok){ b.x=nx; b.z=nz; } else { b.vx*=-0.3; b.vz*=-0.3; }
+function srCamSet(three){ camMode=three?3:1; $('bCam').textContent=three?'👁 3rd':'👁 1st'; $('bCam').classList.toggle('on',three); }
+function srBoard(c){ const K=srK; c=c||K.boat; if(K.ride)return; c.ride=true; K.ride=c; c.thr=0; c.rud=0; K.camWas=camMode; if(camMode!==3)srCamSet(true); pl.v=[0,0,0]; yaw=c.h; K.lastYaw=yaw; K.lookT=0; srSfx('motor'); document.body.classList.add('srboat'); srHelmDraw(true);
+  srToastBig(c.S.icon+' Aboard '+c.S.name+'! '+(IS_TOUCH?'Push the throttle lever up to go ahead, pull it down for reverse, and turn the wheel to steer.':'W/S move the throttle lever, A/D turn the wheel, X = neutral, E steps off.')+' The rudder only steers while you\'re moving!',6000); srCareerEvent('board'); }
+function srHopOff(quiet){ const K=srK, c=K&&K.ride; if(!c)return; c.ride=false; K.ride=null; c.thr=0; document.body.classList.remove('srboat'); if(K.camWas===1)srCamSet(false); K.camWas=0; let best=null; // step onto the dock if it's close, otherwise into the water beside the boat
+  for(let r=1;r<=5&&!best;r++)for(let a=0;a<16&&!best;a++){ const x=c.x+Math.cos(a/16*Math.PI*2)*r*1.2, z=c.z+Math.sin(a/16*Math.PI*2)*r*1.2, X=Math.floor(x), Z=Math.floor(z), y=standY(X,Z); if(y>=SR.SEA+1&&!solidAt(X,y,Z)&&!solidAt(X,y+1,Z))best=[X+0.5,y,Z+0.5]; }
+  const s=Math.cos(c.h), sn=Math.sin(c.h); pl.p=best||[c.x+s*2.2,SR.SEA+0.3,c.z-sn*2.2]; pl.v=[0,best?0:3,0]; if(!quiet)srSfx(best?'step':'splash'); srCareerEvent('hopoff'); }
+function srSeatPos(c){ const [sx,sy,sz]=c.S.seat, cs=Math.cos(c.h), sn=Math.sin(c.h); return [c.x+sx*cs+sz*sn, srWaterTop()-0.35+sy+Math.sin(c.ph*1.4)*0.05, c.z-sx*sn+sz*cs]; }
+function srBoatUpdate(dt){ const K=srK, c=K.ride, S=c.S, P=padRead(); const busy=!!K.help&&!K.help.tow;
+  // the controls: keys and a gamepad move the lever and the wheel; the on-screen helm sets them directly
+  if(!busy){ const up=keys.KeyW||keys.ArrowUp, dn=keys.KeyS||keys.ArrowDown, lt=keys.KeyA||keys.ArrowLeft, rt=keys.KeyD||keys.ArrowRight;
+    if(up)c.thr=Math.min(1,c.thr+dt*0.7); if(dn)c.thr=Math.max(-1,c.thr-dt*0.7); if(keys.KeyX)c.thr=0; if((up||dn)&&Math.abs(c.thr)<0.03&&!K.thrHold){ c.thr=0; K.thrHold=0.35; } // a click-stop at neutral
+    if(K.thrHold>0){ K.thrHold-=dt; if(up||dn)c.thr=0; } if(!up&&!dn)K.thrHold=0;
+    if(Math.abs(P.ly)>0.2)c.thr=Math.max(-1,Math.min(1,c.thr-P.ly*dt*0.9));
+    if(lt||rt){ K.kbSteer=true; c.rud=Math.max(-1,Math.min(1,c.rud+(rt?1:-1)*dt*1.4)); } else if(Math.abs(P.lx)>0.2){ c.rud=P.lx; K.kbSteer=true; } else if(K.kbSteer&&!K.wheelDrag){ c.rud*=Math.max(0,1-dt*2.5); if(Math.abs(c.rud)<0.02)c.rud=0; } }
+  else c.thr=0;
+  // the physics: thrust and drag bring you toward the lever's speed slowly; the rudder turns you in proportion to your speed
+  const target=c.thr>=0?c.thr*S.vmax:c.thr*S.vrev; c.v+=(target-c.v)*S.acc*dt; if(Math.abs(c.v)<0.02&&c.thr===0)c.v=0;
+  c.h-=c.rud*S.turn*c.v*dt;
+  const nx=c.x-Math.sin(c.h)*c.v*dt, nz=c.z-Math.cos(c.h)*c.v*dt; let ok=srCraftFits(c,nx,nz,c.h);
+  if(ok&&srInChannel(nx,nz)&&K.tide<S.need){ ok=false; if(Math.abs(c.v)>S.crash){ srCrash(c,'aground'); }
+    else if(!(K.shallowT>0)){ K.shallowT=4; srSfx('scrape'); srToastBig('⚠️ Too shallow! The tide is '+(K.tide>=0?'+':'')+K.tide.toFixed(2)+' m and '+S.name+' needs at least +'+S.need.toFixed(2)+' m to cross the channel. Back off and wait for higher water.'); srCareerEvent('aground'); } c.v=0; }
+  else if(!ok){ if(Math.abs(c.v)>S.crash)srCrash(c,'hit'); else { if(Math.abs(c.v)>0.6)srSfx('bump'); c.v*=-0.25; } }
+  if(ok){ c.x=nx; c.z=nz; }
   if(K.shallowT>0)K.shallowT-=dt;
-  pl.p=[b.x+Math.sin(b.h)*0.6,srWaterTop()+0.75+Math.sin(b.ph*1.4)*0.06,b.z+Math.cos(b.h)*0.6]; pl.v=[0,0,0]; $('tint').style.opacity=0;
-  if(sp>3&&Math.random()<dt*8)burst(b.x+Math.sin(b.h)*3.2-0.5,srWaterTop()-0.2,b.z+Math.cos(b.h)*3.2-0.5,new THREE.Color(0xf2f8ff),3);
-  if(keys.Space||upHeld||P.a)srHopOff(); return {hs:0}; }
-const SR_NEED=0.30; // the boat needs this much tide (m above mean sea level) to get through the channel
-function srBoatTick(dt){ const b=srK.boat; b.ph+=dt; if(!b.ride){ b.vx*=0.95; b.vz*=0.95; } const y=srWaterTop()-0.35+Math.sin(b.ph*1.4)*0.06; b.g.position.set(b.x,y,b.z); b.g.rotation.set(Math.sin(b.ph*1.1)*0.03,b.h,Math.sin(b.ph*0.9)*0.04,'YXZ'); }
+  // you ride along; the camera swings round behind the boat unless you've been looking around
+  pl.p=srSeatPos(c); pl.v=[0,0,0]; $('tint').style.opacity=0;
+  if(K.lastYaw!==undefined&&Math.abs(yaw-K.lastYaw)>1e-4)K.lookT=2.5; if(K.lookT>0)K.lookT-=dt; else if(Math.abs(c.v)>0.4){ let d=c.h-yaw; while(d>Math.PI)d-=2*Math.PI; while(d<-Math.PI)d+=2*Math.PI; yaw+=d*Math.min(1,dt*1.6); } K.lastYaw=yaw;
+  const sp=Math.abs(c.v); if(sp>2&&Math.random()<dt*(4+sp))burst(c.x+Math.sin(c.h)*(S.len[2]+0.6)-0.5,srWaterTop()-0.2,c.z+Math.cos(c.h)*(S.len[2]+0.6)-0.5,new THREE.Color(0xf2f8ff),3);
+  K.engT=(K.engT||0)-dt; if(K.engT<=0&&AC&&sfxOn){ K.engT=0.22; try{ tone(c.type==='jet'?'square':'sawtooth',(c.type==='jet'?70:45)+Math.abs(c.v)*9+Math.abs(c.thr)*25,(c.type==='jet'?70:45)+Math.abs(c.v)*9+Math.abs(c.thr)*25,0.24,0.012+Math.abs(c.thr)*0.02); }catch(e){} }
+  srHelmDraw(); if(!busy&&(keys.Space||upHeld||P.a))srHopOff(); return {hs:0}; }
+function srCraftsTick(dt){ for(const c of srK.crafts){ c.ph+=dt; if(!c.ride){ c.v*=Math.max(0,1-dt*0.6); if(Math.abs(c.v)>0.05&&!srK.help){ const nx=c.x-Math.sin(c.h)*c.v*dt, nz=c.z-Math.cos(c.h)*c.v*dt; if(srCraftFits(c,nx,nz,c.h)){ c.x=nx; c.z=nz; } else c.v=0; } }
+    const pitch=-Math.min(0.12,Math.max(0,c.v)*(c.type==='jet'?0.008:0.014)), roll=c.rud*Math.min(1,Math.abs(c.v)/4)*(c.type==='jet'?0.35:0.1);
+    c.g.position.set(c.x,srWaterTop()-0.35+Math.sin(c.ph*1.4)*0.06,c.z); c.g.rotation.set(Math.sin(c.ph*1.1)*0.03+pitch,c.h,Math.sin(c.ph*0.9)*0.04+roll,'YXZ'); } }
+// a crash: stop dead, a big splash, and Captain Leo comes out on the other boat
+function srCrash(c,why){ const K=srK; if(K.help)return; const sp=Math.abs(c.v); c.v=0; c.thr=0; c.dmg=1; srSfx('crash'); for(let k=0;k<4;k++)burst(c.x-0.5+(Math.random()-0.5)*2,srWaterTop(),c.z-0.5+(Math.random()-0.5)*2,new THREE.Color(0xf2f8ff),10); hurtFlash=0.35;
+  const C=srCareer(); C.crashes=(C.crashes||0)+1; srSave();
+  srToastBig('💥 '+(why==='aground'?'You ran aground on the sandbar':'You crashed '+c.S.name)+' at '+(sp*1.944).toFixed(0)+' knots! 📻 "Hang on, I\'m coming!" says Captain Leo.',5000);
+  const other=c===K.boat?K.jet:K.boat; if(other.ride)return; // (never happens: you can only ride one)
+  const look=cleanLook(Object.assign({},LOOK0,SR_LOOKS.leo)), rider=odPerson(other.g,other.S.seat[0],other.S.seat[1],other.S.seat[2],0,look); rider.g.scale.setScalar(other===K.jet?0.95:1);
+  K.leo.g.visible=false; K.help={c,other,rider,t:0}; srJetShow(); }
+function srHelpTick(dt){ const K=srK, H=K.help; if(!H)return;
+  if(H.tow){ const b=K.boat; H.towT+=dt; const dx=b.home[0]-b.x, dz=b.home[1]-b.z, d=Math.hypot(dx,dz); if(d>0.5){ b.h=Math.atan2(-dx,-dz); const sp=Math.min(d,dt*5); b.x+=dx/d*sp; b.z+=dz/d*sp; b.v=4; } // Leo heads home with Tethys
+    if(d<=0.5||H.towT>25||Math.hypot(b.x-pl.p[0],b.z-pl.p[2])>45){ b.x=b.home[0]; b.z=b.home[1]; b.h=b.home[2]; b.v=0; b.dmg=0; srHelpDone(); srToastBig('🔧 Captain Leo took R/V Tethys back to the dock. She\'ll be checked over and ready next time.'); } return; }
+  if(H.talk)return; H.t+=dt; const o=H.other, c=H.c, side=[c.x+Math.cos(c.h)*4,c.z-Math.sin(c.h)*4], dx=side[0]-o.x, dz=side[1]-o.z, d=Math.hypot(dx,dz);
+  o.h=Math.atan2(-dx,-dz); const sp=Math.min(d,dt*(o.type==='jet'?11:7)); o.x+=dx/(d||1)*sp; o.z+=dz/(d||1)*sp; o.v=d>1?5:0;
+  if(d<0.5||H.t>40){ H.talk=true; o.v=0; o.h=c.h; srLeoArrives(); } }
+function srLeoArrives(){ const K=srK, H=K.help, C=srCareer(), mission=['m1_nav','m1_obs','m1_vet'].includes(C.step);
+  if(H.c===K.boat){ srSay([['leo','You OK? Good. That\'s what matters. Boats don\'t have brakes: you slow down by easing off the throttle early, or a little reverse.'],
+      ['leo',mission?'Tethys needs her hull checked, so I\'ll tow her back. Take the wave runner and finish the job. Idle speed near the manatee, OK?':'I\'ll tow Tethys back to the dock for repairs. Take the wave runner home, nice and easy.']],()=>{
+      C.jetOK=1; srSave(); const b=K.boat, j=K.jet; srHopOff(true); H.rider.g.parent.remove(H.rider.g); b.g.add(H.rider.g); H.rider.g.position.set(b.S.seat[0],b.S.seat[1],b.S.seat[2]); j.h=b.h+Math.PI; srBoard(j);
+      H.tow=true; H.towT=0; }); }
+  else srSay([['leo','Easy there, speed racer! Wave runners don\'t stop on a dime. Ease off the throttle well before you need to stop.'],['leo','Climb aboard Tethys. I\'ll bring you and the wave runner back to the dock.']],()=>{
+      srHopOff(true); srFade(true,'🚤 Back to the dock...'); setTimeout(()=>{ if(!srK)return; const j=K.jet; j.x=j.home[0]; j.z=j.home[1]; j.h=j.home[2]; j.dmg=0; const b=K.boat; b.x=b.home[0]; b.z=b.home[1]; b.h=b.home[2]; srHelpDone(); pl.p=[SR.captain[0]+1.5,SR.G-1,SR.captain[1]]; pl.v=[0,0,0]; srFade(false); },1200); }); }
+function srHelpDone(){ const K=srK, H=K.help; if(!H)return; if(H.rider.g.parent)H.rider.g.parent.remove(H.rider.g); K.help=null; K.leo.g.visible=true; srJetShow(); }
+
+// --- the boats are solid when you're not at the helm: land on the deck, walk about, stand on the cabin roof, bump your head
+// underneath. Each part is a box in the boat's own frame: [x0,x1, z0,z1, top]; the hull's bottom is at 0.
+const SR_DECKS={boat:[[-1.15,1.15,-3.25,3.2,0.77],[-0.8,0.8,-0.4,1.2,2.16]],jet:[[-0.48,0.48,-1.45,1.3,0.47],[-0.21,0.21,-0.1,0.9,0.69]]};
+function srDeckCollide(y0){ const K=srK; if(!K||K.ride||!K.crafts)return; const hw=0.3;
+  for(const c of K.crafts){ if(!c.g.visible)continue; const base=srWaterTop()-0.35+Math.sin(c.ph*1.4)*0.06, dx=pl.p[0]-c.x, dz=pl.p[2]-c.z, cs=Math.cos(c.h), sn=Math.sin(c.h), lx=dx*cs-dz*sn, lz=dx*sn+dz*cs; // into the boat's frame
+    if(Math.abs(lx)>3||Math.abs(lz)>4)continue;
+    for(const [x0,x1,z0,z1,top] of SR_DECKS[c.type]){ if(lx<x0-hw||lx>x1+hw||lz<z0-hw||lz>z1+hw)continue; const T=base+top;
+      if(y0>=T-0.15&&pl.p[1]<=T+0.02&&pl.v[1]<=0){ pl.p[1]=T; pl.v[1]=0; pl.onGround=true; pl.dj=false; continue; } // landed on it
+      if(pl.p[1]+1.75>base&&pl.p[1]<base&&y0+1.75<=base+0.3&&pl.v[1]>0){ pl.p[1]=base-1.75; pl.v[1]=0; continue; } // swimming up under the hull
+      if(pl.p[1]<T-0.15&&pl.p[1]+1.7>base){ // walking into its side: push out the shortest way
+        const o=[[x0-hw-lx,0],[x1+hw-lx,0],[0,z0-hw-lz],[0,z1+hw-lz]].sort((a,b)=>Math.hypot(...a)-Math.hypot(...b))[0], nlx=lx+o[0], nlz=lz+o[1];
+        pl.p[0]=c.x+nlx*cs+nlz*sn; pl.p[2]=c.z-nlx*sn+nlz*cs; } } } }
+// --- the helm on screen: a steering wheel, a throttle lever and the gauges
+const srHelmCss=document.createElement('style'); srHelmCss.textContent=`
+#srHelm{left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));display:none;justify-content:space-between;align-items:flex-end;padding:0 calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left));pointer-events:none;z-index:6}
+body.srboat #srHelm{display:flex} body.srboat #act,body.srboat #joyBase,body.srboat #joyKnob,body.srboat #joyHint,body.srboat #hotwrap{display:none!important}
+body.srboat #bTalk{bottom:calc(240px + env(safe-area-inset-bottom))}
+body.title #srHelm,body.demo #srHelm{display:none!important}
+#srWheel{width:min(160px,34vw);height:min(160px,34vw);pointer-events:auto;touch-action:none;cursor:grab}
+#srWheel svg{width:100%;height:100%;filter:drop-shadow(0 4px 6px rgba(0,0,0,.5))}
+#srGauge{pointer-events:auto;align-self:flex-end;background:rgba(8,40,64,.85);border:2px solid rgba(127,227,207,.6);border-radius:12px;padding:6px 10px;font-weight:800;text-align:center;min-width:120px;margin:0 6px}
+#srGauge .spd{font-size:22px} #srGauge .gr{font-size:13px;letter-spacing:1px} #srGauge .rd{font-size:12px;opacity:.9} #srGauge .kb{font-size:10px;opacity:.7;margin-top:2px} #srGauge button{margin-top:5px;height:32px;border-radius:9px;border:none;font-weight:800;background:#7fe3cf;color:#111;padding:0 10px;cursor:pointer}
+#srThr{width:76px;height:min(200px,30vh);pointer-events:auto;touch-action:none;position:relative;background:linear-gradient(#1e5a3a 0%,#1e5a3a 48%,#3a3a3a 48%,#3a3a3a 52%,#6a2a2a 52%,#6a2a2a 100%);border-radius:14px;border:2px solid rgba(255,255,255,.5);cursor:grab}
+#srThr .lb{position:absolute;left:0;right:0;text-align:center;font:800 10px sans-serif;color:#fff;opacity:.85} #srThr .knob{position:absolute;left:6px;right:6px;height:30px;border-radius:9px;background:linear-gradient(#f4f4f4,#b8bcc4);border:2px solid #222;box-shadow:0 3px 6px rgba(0,0,0,.5);transform:translateY(-50%);font:900 11px sans-serif;color:#222;display:flex;align-items:center;justify-content:center}
+#srGauge .kb{display:none} .no-touch #srGauge .kb{display:block}
+`; document.head.appendChild(srHelmCss);
+const srHelmEl=document.createElement('div'); srHelmEl.id='srHelm'; srHelmEl.className='ui';
+srHelmEl.innerHTML='<div id="srWheel"><svg viewBox="-60 -60 120 120"><g id="srWheelG"><circle r="44" fill="none" stroke="#7a4a22" stroke-width="10"/><circle r="44" fill="none" stroke="#a8743a" stroke-width="3"/>'+[0,1,2,3,4,5].map(i=>{ const a=i*Math.PI/3; return '<line x1="0" y1="0" x2="'+(Math.cos(a)*54).toFixed(1)+'" y2="'+(Math.sin(a)*54).toFixed(1)+'" stroke="#7a4a22" stroke-width="6" stroke-linecap="round"/>'; }).join('')+'<circle r="11" fill="#5a3418"/><circle cx="0" cy="-48" r="5" fill="#ffd84a"/></g></svg></div>'+
+  '<div id="srGauge"><div class="spd" id="srGs">0.0 kn</div><div class="gr" id="srGg">NEUTRAL</div><div class="rd" id="srGr">Rudder 0°</div><div class="kb">W/S throttle · A/D wheel · X neutral · E step off</div><button id="srGoff">⚓ Step off</button></div>'+
+  '<div id="srThr"><div class="lb" style="top:4px">AHEAD</div><div class="lb" style="top:calc(50% - 7px);color:#ffd84a">N</div><div class="lb" style="bottom:4px">ASTERN</div><div class="knob" id="srTk">||</div></div>';
+document.body.appendChild(srHelmEl);
+{ const stop=e=>{ e.stopPropagation(); }; ['touchstart','touchmove','touchend','mousedown','click'].forEach(ev=>srHelmEl.addEventListener(ev,stop));
+  const wh=$('srWheel'), th=$('srThr'); let wd=null, td=false;
+  const angOf=e=>{ const r=wh.getBoundingClientRect(); return Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2)); };
+  wh.addEventListener('pointerdown',e=>{ const K=srK; if(!K||!K.ride)return; e.preventDefault(); wh.setPointerCapture(e.pointerId); wd={a:angOf(e),w:K.ride.rud*SR_WHEEL}; K.wheelDrag=true; K.kbSteer=false; });
+  wh.addEventListener('pointermove',e=>{ const K=srK; if(!wd||!K||!K.ride)return; let a=angOf(e), d=a-wd.a; while(d>Math.PI)d-=2*Math.PI; while(d<-Math.PI)d+=2*Math.PI; wd.a=a; wd.w=Math.max(-SR_WHEEL,Math.min(SR_WHEEL,wd.w+d)); K.ride.rud=wd.w/SR_WHEEL; });
+  const wup=()=>{ wd=null; if(srK)srK.wheelDrag=false; }; wh.addEventListener('pointerup',wup); wh.addEventListener('pointercancel',wup);
+  const setT=e=>{ const K=srK; if(!K||!K.ride)return; const r=th.getBoundingClientRect(); let v=1-2*(e.clientY-r.top)/r.height; v=Math.max(-1,Math.min(1,v)); if(Math.abs(v)<0.08)v=0; K.ride.thr=v; };
+  th.addEventListener('pointerdown',e=>{ e.preventDefault(); th.setPointerCapture(e.pointerId); td=true; setT(e); }); th.addEventListener('pointermove',e=>{ if(td)setT(e); }); const tup=()=>{ td=false; }; th.addEventListener('pointerup',tup); th.addEventListener('pointercancel',tup);
+  tap($('srGoff'),()=>{ const K=srK; if(K&&K.ride&&!K.help)srHopOff(); }); }
+const SR_WHEEL=Math.PI*1.5; // the wheel turns one and a half turns each way, hard over to hard over
+function srHelmDraw(force){ const K=srK, c=K&&K.ride; if(!c)return; K.helmT=(K.helmT||0)-1; if(K.helmT>0&&!force)return; K.helmT=3;
+  $('srWheelG').setAttribute('transform','rotate('+(c.rud*SR_WHEEL*180/Math.PI).toFixed(1)+')'); const r=$('srThr').getBoundingClientRect(); $('srTk').style.top=((1-c.thr)/2*100)+'%'; $('srTk').textContent=c.thr>0?Math.round(c.thr*100)+'%':c.thr<0?'R '+Math.round(-c.thr*100)+'%':'N';
+  $('srGs').textContent=(Math.abs(c.v)*1.944).toFixed(1)+' kn'+(c.v<-0.1?' ⬇':''); const g=$('srGg'); g.textContent=c.thr>0?'AHEAD':c.thr<0?'ASTERN':'NEUTRAL'; g.style.color=c.thr>0?'#7fffa0':c.thr<0?'#ff9a8a':'#ffd84a';
+  const deg=Math.round(c.rud*35); $('srGr').textContent=deg===0?'Rudder amidships':'Rudder '+Math.abs(deg)+'° '+(deg>0?'starboard ▶':'◀ port'); }
 // little sounds
 const SR_SFX={motor:v=>{ tone('sawtooth',70,90,0.6,0.08*v); }, splash:v=>noise(700,0.5,0.25*v,'lowpass'), step:v=>tone('square',220,180,0.06,0.05*v), scrape:v=>{ noise(240,0.7,0.3*v,'lowpass'); tone('sawtooth',60,40,0.6,0.08*v); },
   radio:v=>{ for(let i=0;i<3;i++)tone('square',880,880,0.12,0.06*v,i*0.25); }, ding:v=>{ tone('sine',880,880,0.18,0.12*v); tone('sine',1320,1320,0.3,0.1*v,0.12); }, fanfare:v=>{ [523,659,784,1047].forEach((f,i)=>tone('triangle',f,f,0.35,0.12*v,i*0.18)); },
-  shutter:v=>{ noise(3000,0.06,0.2*v,'highpass'); tone('square',1200,600,0.05,0.05*v,0.06); }, wrong:v=>tone('square',220,150,0.25,0.08*v), whoosh:v=>noise(900,0.6,0.18*v,'bandpass')};
+  crash:v=>{ noise(300,0.9,0.45*v,'lowpass'); tone('sawtooth',120,40,0.6,0.12*v); noise(1400,0.5,0.25*v,'bandpass'); }, bump:v=>{ noise(260,0.25,0.25*v,'lowpass'); }, shutter:v=>{ noise(3000,0.06,0.2*v,'highpass'); tone('square',1200,600,0.05,0.05*v,0.06); }, wrong:v=>tone('square',220,150,0.25,0.08*v), whoosh:v=>noise(900,0.6,0.18*v,'bandpass')};
 function srSfx(k){ if(!AC||!sfxOn)return; try{ SR_SFX[k](1); }catch(e){} }
 
 // ================= CAREER: TRAINING, THE LICENCE, MISSIONS, THE NOTEBOOK =================
@@ -13364,7 +13464,7 @@ function srBanner(t,s,ms){ srBanEl.innerHTML='<div><h1>'+t+'</h1><p>'+s+'</p></d
 function srFade(on,txt){ srFadeEl.textContent=txt||''; srFadeEl.style.opacity=on?1:0; }
 function srHud(on){ srHudEl.style.display=on?'block':'none'; $('bSr').style.display=on?'':'none'; if(on)srHudDraw(); }
 function srHudDraw(){ if(!srK)return; const C=srCareer(); $('srObj').textContent=srObjective(); $('srRk').textContent=(C.license?'🪪 ':'🎓 ')+srRank()+' · '+C.xp+' XP · 🔬 '+C.rc; }
-function srHudTick(){ const K=srK; if(!K)return; K.hudT=(K.hudT||0)-1; if(K.hudT>0)return; K.hudT=20; const h=srHours(), t=K.tide||0; $('srTd').textContent='🕒 '+srTimeStr(h)+' · 🌊 Tide '+(t>=0?'+':'')+t.toFixed(2)+' m '+(srTideAt(h+0.25)>t?'↑':'↓');
+function srHudTick(){ const K=srK; if(!K)return; K.hudT=(K.hudT||0)-1; if(K.hudT>0)return; K.hudT=20; const h=srHours(), t=K.tide||0, lk=srTideLock()!==null; $('srTd').textContent='🕒 '+srTimeStr(h)+' · 🌊 Tide '+(t>=0?'+':'')+t.toFixed(2)+' m '+(lk?'🔒':srTideAt(h+0.25)>t?'↑':'↓');
   const o=srObjective(), d=srObjDist(); $('srObj').textContent=o+(d!==null?' ('+Math.round(d)+' m)':''); }
 // dialog: a list of [who, text] lines; tap / E / Enter / Space for the next one
 const SR_WHO={reyes:['👩‍🔬','Dr. Marina Reyes'],okafor:['🩺','Dr. Sam Okafor'],leo:['🧢','Captain Leo'],radio:['📻','Radio'],you:['🙂','You'],narr:['🌊','Sea Rescue'],priya:['🧪','Priya'],marcus:['🐠','Marcus']};
@@ -13386,7 +13486,7 @@ function srObjective(){ const C=srCareer(), m=C.m1||{};
     case 'exam': return 'Take the Marine Scientist exam at the 🎓 Certification Desk.';
     case 'm1_call': return '📻 The radio at Mission Control is buzzing! Answer it.';
     case 'm1_tide': return 'Plan the trip: check the 📈 Tide Board at the dock and pick a safe time to cross the channel.';
-    case 'm1_board': return 'Board R/V Tethys at the end of the dock.';
+    case 'm1_board': return 'Board R/V Tethys at the end of the dock'+(C.jetOK?' (or take the wave runner).':'.');
     case 'm1_nav': return 'Take the boat south through the channel to the manatee (follow the yellow beacon). Go slow near her!';
     case 'm1_obs': return 'Stay back and observe: use your 🔭 binoculars on the manatee.';
     case 'm1_vet': return 'Radio the veterinary rescue team with your report.';
@@ -13396,7 +13496,7 @@ function srObjective(){ const C=srCareer(), m=C.m1||{};
   } return ''; }
 function srObjTarget(){ const C=srCareer(), K=srK; if(!K)return null; switch(C.step){ case 'intro': return [K.reyes.g.position.x,K.reyes.g.position.z]; case 'exam': return SR.st.exam; case 'm1_call': return SR.st.mc; case 'm1_tide': return SR.tideBoard; case 'm1_board': return [K.boat.x,K.boat.z]; case 'm1_nav': case 'm1_obs': case 'm1_vet': return SR.manSite; case 'm1_rehab': case 'm1_release': return SR.vet; } return null; }
 function srObjDist(){ const t=srObjTarget(); return t?Math.hypot(t[0]-pl.p[0],t[1]-pl.p[2]):null; }
-function srStep(s){ const C=srCareer(); C.step=s; srSave(); srHudDraw(); if(srK){ srK.hudT=0; srCareerSync(); } }
+function srStep(s){ const C=srCareer(); C.step=s; if(s==='m1_rehab'&&C.m1)delete C.m1.tideLock; srSave(); srHudDraw(); if(srK){ srK.hudT=0; srCareerSync(); } }
 // one-off events from the world (boarding, running aground...)
 function srCareerEvent(k){ const C=srCareer(); if(k==='board'&&C.step==='m1_board')srStep('m1_nav'); if(k==='aground'&&C.step==='m1_nav'){ C.m1.aground=(C.m1.aground||0)+1; srSave(); } }
 
@@ -13418,12 +13518,14 @@ function srHurtTick(dt){ const K=srK, M=K.hurt; if(!M)return; M.ph+=dt; const o=
 
 // ================= TALKING AND DOING THINGS (the action button / E) =================
 function srNear(p,r){ return Math.hypot(pl.p[0]-p[0],pl.p[2]-p[1])<(r||2.4)&&Math.abs(pl.p[1]-SR.G)<2.5; }
-function srAction(){ const K=srK; if(!K||!onStation()||demo||srDlg||K.cam||K.rescue||K.cer)return null; const C=srCareer(), b=K.boat;
-  if(b.ride){ const dm=Math.hypot(b.x-SR.manSite[0],b.z-SR.manSite[1]);
+function srAction(){ const K=srK; if(!K||!onStation()||demo||srDlg||K.cam||K.rescue||K.cer)return null; const C=srCareer(), b=K.ride;
+  if(b){ if(K.help)return null; const dm=Math.hypot(b.x-SR.manSite[0],b.z-SR.manSite[1]);
     if(C.step==='m1_obs'&&dm<18)return {label:'🔭 Observe the manatee',fn:srObserveOpen};
     if(C.step==='m1_vet'&&dm<20)return {label:'📻 Call the vet team',fn:srVetCall};
-    return {label:'🚤 Step off the boat',fn:()=>srHopOff()}; }
-  if(Math.hypot(pl.p[0]-b.x,pl.p[2]-b.z)<3.6)return {label:'🚤 Board R/V Tethys',fn:()=>{ if(!C.license){ srSay([['leo','Ahoy! Only licensed scientists can take R/V Tethys out. Finish your training with Dr. Reyes first, and she\'s all yours.']]); return; } srBoard(); }};
+    return {label:'⚓ Step off',fn:()=>srHopOff()}; }
+  if(!K.help){ const B=K.boat, J=K.jet;
+    if(Math.hypot(pl.p[0]-B.x,pl.p[2]-B.z)<3.6)return {label:'🚤 Board R/V Tethys',fn:()=>{ if(!C.license){ srSay([['leo','Ahoy! Only licensed scientists can take R/V Tethys out. Finish your training with Dr. Reyes first, and she\'s all yours.']]); return; } srBoard(B); }};
+    if(J.g.visible&&Math.hypot(pl.p[0]-J.x,pl.p[2]-J.z)<2.8)return {label:'🌊 Ride the wave runner',fn:()=>{ if(!C.jetOK){ srSay([['leo','Hey! Ask me first before you take the wave runner.']]); return; } srBoard(J); }}; }
   for(const n of K.npcs){ if(Math.hypot(pl.p[0]-n.g.position.x,pl.p[2]-n.g.position.z)<2.8&&Math.abs(pl.p[1]-n.g.position.y)<2.5)return {label:'💬 Talk to '+n.name.replace(/ \(.*\)/,''),fn:()=>srTalk(n)}; }
   const S=SR.st; for(const [k,ic,nm] of SR_LABS)if(srNear(S[k]))return {label:ic+' '+nm+' lab',fn:()=>{ if(C.step==='intro'){ srSay([['priya','Hi! Dr. Reyes wants to welcome you first. She\'s by the east door.']]); return; } srLabOpen(k); }};
   if(srNear(S.exam))return {label:'🎓 Certification Desk',fn:srExamDesk};
@@ -13442,7 +13544,8 @@ function srTalk(n){ const C=srCareer(), st=C.step; n.g.rotation.y=Math.atan2(-(p
     return srSay([['reyes',C.step==='free'?'Great work on the manatee rescue. More missions are coming in soon: a stranded dolphin, a tangled pelican and sea turtle nesting season. Meanwhile, the reef survey at Mission Control needs a diver!':'Go, go! The animals are counting on us. Check your objective at the top left.']]); }
   if(n.key==='leo'){ if(!C.license)return srSay([['leo','Captain Leo, boat operator. Once you\'re licensed I\'ll show you R/V Tethys. Fun fact: the channel through the sandbar is only safe for her when the tide is high enough.']]);
     if(st==='m1_tide')return srSay([['leo','Before we cast off, read the 📈 Tide Board right here on the dock. Tethys needs the tide at least +'+SR_NEED.toFixed(2)+' m above mean sea level to get over the channel. Pick a good window!']]);
-    return srSay([['leo','She\'s fueled and ready. Drive slowly in the lagoon: it\'s a manatee zone, and boat propellers are their number-one danger. And watch the tide in the channel!']]); }
+    if(!C.jetOK)return srSay([['you','Captain Leo, could I borrow the wave runner sometime?'],['leo','Ha! I thought you\'d never ask. She\'s quick and doesn\'t need much water, but she doesn\'t stop on a dime. Ease off the throttle early.'],['leo','Rules: life jacket on, idle speed in manatee zones, and keep off the reef and seagrass when it\'s shallow. Deal? She\'s tied up at the end of the dock.']],()=>{ C.jetOK=1; srSave(); srJetShow(); srToastBig('🌊 Captain Leo says yes: you may use the wave runner!'); });
+    return srSay([['leo','She\'s fueled and ready. Remember: push the throttle up for ahead, down for reverse, and the wheel only steers while you\'re moving. Go slow in the lagoon: it\'s a manatee zone, and propellers are their number-one danger.']]); }
   if(n.key==='okafor'){
     if(st==='m1_rehab')return srRehabOpen();
     if(st==='m1_release')return srReleaseTalk();
@@ -13509,13 +13612,13 @@ function srTidePlanner(mission){ if(document.pointerLockElement)document.exitPoi
   if(mission){ cv.addEventListener('click',choose); cv.addEventListener('touchstart',e=>{ e.preventDefault(); choose(e); },{passive:false}); }
   tap($('srTpX'),closeMenu);
   if(mission)tap($('srTpGo'),()=>{ if(pick===null){ $('srTpMsg').textContent='Tap the chart first to pick a time.'; return; } if(!ok(pick)){ srSfx('wrong'); C.m1.badPlan=(C.m1.badPlan||0)+1; srSave(); $('srTpMsg').textContent='❌ Captain Leo shakes his head: "Not then, we\'d hit the sandbar. Find a time when the curve stays above the dashed line."'; return; }
-    closeMenu(); C.m1.plan=1; srSave(); if(pick>0.1){ srFade(true,'⏳ Waiting for the tide...'); setTimeout(()=>{ C.clock+=pick; srSave(); srFade(false); },900); }
-    srStep('m1_board'); srReward(20,40,'Good tide plan'); srSay([['leo','Good call. The tide will carry us over the bar with room to spare. That\'s exactly how real captains plan around shallow channels. She\'s at the end of the dock!']]); }); }
+    closeMenu(); C.m1.plan=1; C.m1.tideLock=+Math.max(SR_NEED+0.05,srTideAt(h0+pick)).toFixed(2); srSave(); if(pick>0.1){ srFade(true,'⏳ Waiting for the tide...'); setTimeout(()=>{ C.clock+=pick; srSave(); srFade(false); },900); }
+    srStep('m1_board'); srReward(20,40,'Good tide plan'); srSay([['leo','Good call. 🔒 Your tide is locked in for the whole rescue, so take your time. The tide will carry us over the bar with room to spare. That\'s exactly how real captains plan around shallow channels. She\'s at the end of the dock!']]); }); }
 
 // ================= OBSERVING THE MANATEE =================
-function srObserveOpen(){ const K=srK, b=K.boat, d=Math.hypot(b.x-SR.manSite[0],b.z-SR.manSite[1]);
+function srObserveOpen(){ const K=srK, b=K.ride||K.boat, d=Math.hypot(b.x-SR.manSite[0],b.z-SR.manSite[1]);
   if(d<5)return srSay([['reyes','You\'re too close! Back off to at least 5 m. Getting close stresses an injured animal, and the propeller is dangerous to her.']]);
-  if(Math.hypot(b.vx,b.vz)>1.5)return srToastBig('🛑 Stop the boat first (let go of the controls), then observe.');
+  if(Math.abs(b.v)>1)return srToastBig('🛑 Stop first: put the throttle in neutral and let her coast to a stop, then observe.');
   if(document.pointerLockElement)document.exitPointerLock(); paused=true; const C=srCareer(); const sel=new Set(); let photo=false;
   const OBS=[['scars','Three parallel cuts across her back',1,'Parallel, evenly spaced cuts are the classic mark of a boat propeller.'],['tilt','She floats tipped onto one side and can\'t dive',1,'Floating lopsided often means an injured lung or trapped gas from the strike: a buoyancy problem.'],['breath','She stays at the surface and breathes often',1,'A healthy resting manatee rises every few minutes, then sinks back down. Staying at the surface is a sign of distress.'],
     ['whisk','She has stiff whiskers on her snout',0,'Normal! Manatee whiskers (vibrissae) help them feel their food.'],['slow','She moves very slowly',0,'Normal: manatees cruise at about 5 km/h (3 mph). Slow isn\'t a sign of injury by itself.'],['grass','There\'s seagrass all around her',0,'Normal: this lagoon is her feeding ground. That\'s why she\'s here!']];
@@ -13553,7 +13656,7 @@ function srRescueScene(){ const K=srK, root=K.root, [sx,sz]=SR.manSite; const rb
       if(T>=11&&T<17){ const s=Math.min(1,(T-11)/4), e2=s*s*(3-2*s); const px=sx+(park[0]-sx)*e2, pz=sz+(park[1]+0.6-sz)*e2, py=wl-0.35+Math.sin(e2*Math.PI)*2.2+e2*0.9; sling.position.set(px,py-0.4,pz); H.position.set(px,py,pz); H.rotation.set(0,rb.g.rotation.y,0); } // the A-frame lifts her gently onto the deck
       if(T>=17){ sling.visible=false; H.position.set(park[0],wl+0.55,park[1]+0.6); }
       for(const a of crew){ a.ph+=dt*4; a.R.armL.rotation.x=a.R.armR.rotation.x=T>8&&T<17?-1.2+Math.sin(a.ph)*0.3:0; animRig(a.R,dt,0); }
-      if(T>=19&&!phase){ phase=1; srFade(true,'🚑 Back to the station...'); setTimeout(()=>{ if(!srK)return; root.remove(rb.g); root.remove(sling); K.rescue=null; K.cam=null; const b=K.boat; if(b.ride)srHopOff(true); b.x=SR.boatHome[0]; b.z=SR.boatHome[1]; b.h=Math.PI; b.vx=b.vz=0; pl.p=[SR.vet[0]+2,SR.G,SR.vet[1]-6]; yaw=Math.PI; pitch=-0.15;
+      if(T>=19&&!phase){ phase=1; srFade(true,'🚑 Back to the station...'); setTimeout(()=>{ if(!srK)return; root.remove(rb.g); root.remove(sling); K.rescue=null; K.cam=null; srCraftsHome(); pl.p=[SR.vet[0]+2,SR.G,SR.vet[1]-6]; yaw=Math.PI; pitch=-0.15;
           srCareer().clock+=2; srCareer().m1.days=0; srStep('m1_rehab'); srFade(false); srReward(40,80,'Rescue complete'); srSay([['okafor','She\'s safe in the rehab pool. Come and talk to me when you\'re ready to help with her care.']]); },1200); } } };
   srSay([['narr','The orange rescue boat arrives with Dr. Okafor and two trained rescuers.',4.5],['okafor','Easy, girl... We slide a padded stretcher sling under her in the water. No dragging, no lifting by the flippers or tail.',6],['narr','The boat\'s A-frame lifts the sling slowly, keeping her level, onto a padded deck.',5],['okafor','We keep her skin wet and shaded for the ride. Good job keeping your distance. That\'s exactly right.',4.5]],null,true); }
 
@@ -13611,7 +13714,7 @@ function srOpenBook(tab){ if(document.pointerLockElement)document.exitPointerLoc
   $('mbox').querySelectorAll('[data-t]').forEach(b=>onClick(b,()=>srOpenBook(b.dataset.t))); tap($('srBkX'),closeMenu); if($('srBkTide'))tap($('srBkTide'),()=>srTidePlanner(false)); }
 
 // ================= EACH FRAME =================
-function srTick(dt){ const K=srK; K.t+=dt; srClockTick(dt); srSeaTick(dt); srBoatTick(dt); srHurtTick(dt); srCeremonyTick(dt); srSurveyTick(dt); srDlgTick(dt); srHudTick(); if(K.rescue)K.rescue.tick(dt);
+function srTick(dt){ const K=srK; K.t+=dt; srClockTick(dt); srSeaTick(dt); srCraftsTick(dt); srHelpTick(dt); srHurtTick(dt); srCeremonyTick(dt); srSurveyTick(dt); srDlgTick(dt); srHudTick(); if(K.rescue)K.rescue.tick(dt);
   if(K.globe)K.globe.rotation.y+=dt*0.25; if(K.disc)K.disc.rotation.y+=dt*0.8; if(K.moonArm)K.moonArm.rotation.y+=dt*0.3; if(K.cups)K.cups.rotation.y+=dt*4; if(K.radioL)K.radioL.visible=srCareer().step!=='m1_call'||Math.sin(K.t*8)>0;
   if(K.beacon.visible){ K.beacon.ring.rotation.z+=dt; const bx=K.beacon.position.x, bz=K.beacon.position.z, gyy=srGy(bx,bz); K.beacon.ring.position.y=Math.max(srWaterTop(),gyy)+0.2; const near=Math.hypot(pl.p[0]-bx,pl.p[2]-bz)<9; K.beacon.children[0].visible=!near; }
   // the people: techs walk their rounds, everyone turns to look at you when you're near
@@ -13619,7 +13722,7 @@ function srTick(dt){ const K=srK; K.t+=dt; srClockTick(dt); srSeaTick(dt); srBoa
     if(d<0.3){ a.pi=(a.pi+1)%a.path.length; a.wait=2+Math.random()*4; continue; } const s=Math.min(d,dt*1.6); a.g.position.x+=dx/d*s; a.g.position.z+=dz/d*s; a.g.position.y=srGy(a.g.position.x,a.g.position.z); a.g.rotation.y=Math.atan2(-dx,-dz); odWalk(a,dt,true,7); }
   for(const n of K.npcs){ if(n.bubT>0){ n.bubT-=dt; if(n.bubT<=0&&n.bub){ n.g.remove(n.bub); n.bub=null; } } if(n.cer||K.techs.includes(n))continue; const dx=pl.p[0]-n.g.position.x, dz=pl.p[2]-n.g.position.z; if(Math.hypot(dx,dz)<6)n.g.rotation.y=Math.atan2(-dx,-dz); animRig(n.R,dt,0); }
   // the boat with you aboard: slow down near the manatee
-  const b=K.boat; if(b.ride){ const dm=Math.hypot(b.x-SR.manSite[0],b.z-SR.manSite[1]), sp=Math.hypot(b.vx,b.vz), C=srCareer(); if(dm<12&&sp>4&&!(K.slowT>0)){ K.slowT=6; srToastBig('🐢 Slow down! This is a manatee zone: idle speed only.'); }
+  const b=K.ride; if(b){ const dm=Math.hypot(b.x-SR.manSite[0],b.z-SR.manSite[1]), sp=Math.abs(b.v), C=srCareer(); if(dm<14&&sp>3&&!(K.slowT>0)){ K.slowT=6; srToastBig('🐢 Slow down! This is a manatee zone: idle speed only.'); }
     if(K.slowT>0)K.slowT-=dt; if(C.step==='m1_nav'&&dm<16){ srStep('m1_obs'); srSay([['reyes','There she is. Stop here, about 10 meters away. Use your 🔭 binoculars to observe her.']]); } }
   // the uniform: once licensed, you wear it at the station
 }
