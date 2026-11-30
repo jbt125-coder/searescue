@@ -1707,7 +1707,7 @@ document.addEventListener('touchmove',e=>{ if(e.touches.length!==2||!pinch0)retu
 document.addEventListener('touchend',e=>{ if(e.touches.length<2)pinch0=0; if(e.touches.length===0&&zoomed())resetZoom(); },{passive:true});
 document.addEventListener('gesturestart',e=>{ if(!zoomed())e.preventDefault(); });
 document.addEventListener('gesturechange',e=>{ if(!zoomed())e.preventDefault(); });
-document.addEventListener('touchmove',e=>{ if(!e.target.closest('#hotbar,#modal,#ccBody,#ccTabs,#dragSlip'))e.preventDefault(); },{passive:false}); // menus and the character maker's lists can scroll
+document.addEventListener('touchmove',e=>{ if(!e.target.closest('#hotbar,#modal,#ccBody,#ccTabs,#dragSlip,#srLab .sd'))e.preventDefault(); },{passive:false}); // menus and the character maker's lists can scroll
 
 function bindHold(el,down,up){
   const on=e=>{ e.preventDefault(); e.stopPropagation(); audioInit(); el.classList.add('down'); down(); };
@@ -13180,6 +13180,17 @@ function buildStationLife(){ clearStationLife(); const root=new THREE.Group(); s
 function clearStationLife(){ const K=srK; if(!K)return; if(K.boat&&K.boat.ride)srHopOff(true); K.cam=null; srCareerWorldClear(K); scene.remove(K.root); K.root.traverse(o=>{ if(o.geometry)o.geometry.dispose(); if(o.material)for(const m of [].concat(o.material))if(m.userData.own||o.isSprite){ if(m.map)m.map.dispose(); m.dispose(); } }); srK=null; srHud(false); scene.fog.near=60; scene.fog.far=150; dressHero(); }
 
 // --- the sea: seagrass meadows, fish schools, dolphins, turtles, a nurse shark, stingrays, pelicans and manatees
+// a little fish, facing -z: a rounded body, a forked tail, a dorsal fin, side fins and dark eyes (vertex colours, tinted per fish)
+function srFishGeo(){ const pos=[], col=[], add=(g,shade,m)=>{ g=g.toNonIndexed(); if(m)g.applyMatrix4(m); const a=g.attributes.position.array; for(let i=0;i<a.length;i++)pos.push(a[i]); for(let i=0;i<a.length/3;i++)col.push(shade,shade,shade); };
+  const M=(x,y,z,sx,sy,sz)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion(),new THREE.Vector3(sx,sy,sz));
+  const body=new THREE.SphereGeometry(0.1,10,7); const bp=body.attributes.position; for(let i=0;i<bp.count;i++){ const z=bp.getZ(i); if(z>0){ const k=1-z/0.1*0.55; bp.setX(i,bp.getX(i)*k); bp.setY(i,bp.getY(i)*k); } } // thinner toward the tail
+  add(body,1,M(0,0,0,0.55,1,2.2));
+  const tri=(pts,shade)=>{ const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3)); add(g,shade); };
+  tri([0,0,0.17, 0,0.12,0.36, 0,0.02,0.29],0.8); tri([0,0,0.17, 0,-0.02,0.29, 0,-0.12,0.36],0.8); // the forked tail
+  tri([0,0.08,-0.06, 0,0.15,0.06, 0,0.07,0.12],0.8); tri([0,-0.07,0.02, 0,-0.12,0.08, 0,-0.06,0.12],0.85); // dorsal and anal fins
+  for(const sx of[-1,1])tri([sx*0.04,-0.02,-0.06, sx*0.11,-0.05,0.0, sx*0.04,-0.03,0.02],0.85); // pectoral fins
+  for(const sx of[-1,1])add(new THREE.SphereGeometry(0.018,6,4),0.05,M(sx*0.048,0.025,-0.15,1,1,1)); // eyes
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('color',new THREE.Float32BufferAttribute(col,3)); g.computeVertexNormals(); return g; }
 function srSeaBuild(K){ const root=grp(K.root,0,0,0), S=K.sea, SEA=SR.SEA, rnd=mulberry32(seed+5);
   const floorAt=(x,z)=>{ x=Math.floor(x); z=Math.floor(z); let y=SEA; if(!inB(x,y,z))return -1; if(get(x,y-1,z)!==ID.water&&get(x,y,z)!==ID.water)return -1; while(y>0&&(get(x,y,z)===ID.water||get(x,y,z)===0))y--; return y+1; };
   S.floorAt=floorAt;
@@ -13188,7 +13199,7 @@ function srSeaBuild(K){ const root=grp(K.root,0,0,0), S=K.sea, SEA=SR.SEA, rnd=m
     for(let t=0;t<20000&&k<n;t++){ const x=srCoast(200)+4+rnd()*150, z=172+rnd()*80; if(x>226)continue; const f=floorAt(x,z); if(f<0||f>SEA)continue; for(let b=0;b<3&&k<n;b++){ d.position.set(x+(rnd()-0.5)*0.6,f,z+(rnd()-0.5)*0.6); d.rotation.set((rnd()-0.5)*0.4,rnd()*Math.PI,(rnd()-0.5)*0.4); d.scale.set(1,0.7+rnd()*0.9,1); d.updateMatrix(); M.setMatrixAt(k++,d.matrix); } }
     M.count=k; root.add(M); S.grass=M; }
   // fish schools: instanced little fish, each school circling its own spot
-  { const geo=new THREE.BoxGeometry(0.1,0.2,0.42), mat=new THREE.MeshLambertMaterial({color:0xffffff}); mat.userData.own=true; const per=26, spots=[[SR.reef[0],SR.reef[1],5,[0xffd23a,0x2a8ae8]],[SR.reef[0]+14,SR.reef[1]-8,4,[0x3ad8a0,0xe86a9a]],[SR.reef[0]-16,SR.reef[1]+6,5,[0xf2902a,0xffffff]],[150,215,6,[0xc8d0d8,0x8aa0b0]],[110,120,6,[0xd8dce0,0xffd23a]],[200,40,8,[0x5a7ad8,0xc8d8f0]]];
+  { const geo=srFishGeo(), mat=new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide}); mat.userData.own=true; const per=26, spots=[[SR.reef[0],SR.reef[1],5,[0xffd23a,0x2a8ae8]],[SR.reef[0]+14,SR.reef[1]-8,4,[0x3ad8a0,0xe86a9a]],[SR.reef[0]-16,SR.reef[1]+6,5,[0xf2902a,0xffffff]],[150,215,6,[0xc8d0d8,0x8aa0b0]],[110,120,6,[0xd8dce0,0xffd23a]],[200,40,8,[0x5a7ad8,0xc8d8f0]]];
     const M=new THREE.InstancedMesh(geo,mat,per*spots.length); S.schools=spots.map(([x,z,r,cols],i)=>({x,z,r,ph:rnd()*6,sp:0.25+rnd()*0.2,f:Array.from({length:per},()=>({a:rnd()*6,o:[(rnd()-0.5)*2,(rnd()-0.5)*1.4,(rnd()-0.5)*2]})),base:i*per,y:Math.max(floorAt(x,z)+1.2,SEA-3.5)}));
     const col=new THREE.Color(); S.schools.forEach((s,i)=>{ for(let j=0;j<per;j++){ col.setHex(spots[i][3][j%2]); M.setColorAt(s.base+j,col); } }); if(M.instanceColor)M.instanceColor.needsUpdate=true; root.add(M); S.fishM=M; }
   S.dolphins=[0,1,2].map(i=>{ const d=seaDolphin(root); d.g.scale.setScalar(1.4); return {o:d,a:i*0.5,ph:i*1.3}; });
@@ -13206,15 +13217,15 @@ function srSeaTick(dt){ const K=srK, S=K.sea; if(!S.schools)return; const t=K.t,
   S.fishM.instanceMatrix.needsUpdate=true;
   // dolphins: a pod porpoising round the deep water east of the dock
   for(const p of S.dolphins){ p.a+=dt*0.09; const R=38, x=168+Math.cos(p.a)*R+Math.sin(p.ph)*3, z=135+Math.sin(p.a)*R*0.7, arc=Math.sin(t*1.6+p.ph*2), y=wl-0.9+arc*1.1;
-    p.o.g.position.set(x,y,z); p.o.g.rotation.set(-Math.cos(t*1.6+p.ph*2)*0.5,Math.atan2(Math.sin(p.a),-Math.cos(p.a)*0.7)+Math.PI,0,'YXZ'); p.o.tail.rotation.x=Math.sin(t*6+p.ph)*0.35;
+    p.o.g.position.set(x,y,z); p.o.g.rotation.set(Math.cos(t*1.6+p.ph*2)*0.5,Math.atan2(Math.sin(p.a),-Math.cos(p.a)*0.7),0,'YXZ'); p.o.tail.rotation.x=Math.sin(t*6+p.ph)*0.35;
     if(arc>0.95&&Math.random()<0.05)burst(x-0.5,wl-0.3,z-0.5,new THREE.Color(0xe8f6ff),4); if(Math.hypot(x-pl.p[0],z-pl.p[2])<12)srDiscover('dolphin'); }
   // sea turtles gliding over the reef, coming up to breathe now and then
   for(const q of S.turtles){ q.a+=dt*0.06; const x=SR.reef[0]+Math.cos(q.a+q.ph)*18, z=SR.reef[1]+Math.sin(q.a*1.3+q.ph)*11, up=Math.max(0,Math.sin(t*0.12+q.ph*3)), f=S.floorAt(x,z), y=f>0?Math.min(wl-0.4,f+1.2+up*(wl-f-1.4)):wl-1.5;
     q.o.g.position.set(x,y,z); q.o.g.rotation.y=Math.atan2(Math.sin(q.a+q.ph)*18,-Math.cos(q.a*1.3+q.ph)*11*1.3); for(const {f:fl,s} of q.o.fl)fl.rotation.z=s*Math.sin(t*2.4+q.ph)*0.4; if(Math.hypot(x-pl.p[0],z-pl.p[2])<8)srDiscover('greenturtle'); }
   // the nurse shark rests on the bottom under a ledge, then cruises slowly
-  { const sk=S.shark, a=t*0.03, x=SR.reef[0]-8+Math.cos(a)*9, z=SR.reef[1]+12+Math.sin(a)*5, f=S.floorAt(x,z); sk.g.position.set(x,(f>0?f:4)+0.45,z); sk.g.rotation.y=Math.atan2(Math.sin(a),-Math.cos(a)*0.55)+Math.PI; if(sk.tail)sk.tail.rotation.y=Math.sin(t*2)*0.25; if(Math.hypot(x-pl.p[0],z-pl.p[2])<8)srDiscover('nurseshark'); }
+  { const sk=S.shark, a=t*0.03, x=SR.reef[0]-8+Math.cos(a)*9, z=SR.reef[1]+12+Math.sin(a)*5, f=S.floorAt(x,z); sk.g.position.set(x,(f>0?f:4)+0.45,z); sk.g.rotation.y=Math.atan2(9*Math.sin(a),-5*Math.cos(a)); if(sk.tail)sk.tail.rotation.y=Math.sin(t*2)*0.25; if(Math.hypot(x-pl.p[0],z-pl.p[2])<8)srDiscover('nurseshark'); }
   // stingrays gliding over the lagoon sand
-  for(const q of S.rays){ q.a+=dt*0.05; const x=165+Math.cos(q.a)*30, z=214+Math.sin(q.a*1.7)*16, f=S.floorAt(x,z); q.o.g.position.set(x,(f>0?f:9)+0.25,z); q.o.g.rotation.y=Math.atan2(Math.sin(q.a),-Math.cos(q.a)*1.7*0.53); q.o.b.rotation.z=Math.sin(t*2+q.a)*0.12; if(Math.hypot(x-pl.p[0],z-pl.p[2])<7)srDiscover('stingray'); }
+  for(const q of S.rays){ q.a+=dt*0.05; const x=165+Math.cos(q.a)*30, z=214+Math.sin(q.a*1.7)*16, f=S.floorAt(x,z); q.o.g.position.set(x,(f>0?f:9)+0.25,z); q.o.g.rotation.y=Math.atan2(30*Math.sin(q.a),-27.2*Math.cos(q.a*1.7)); q.o.b.rotation.z=Math.sin(t*2+q.a)*0.12; if(Math.hypot(x-pl.p[0],z-pl.p[2])<7)srDiscover('stingray'); }
   // brown pelicans circling the dock, now and then folding their wings to plunge-dive for fish
   for(const b of S.birds){ b.a+=dt*0.35; const dive=(Math.sin(t*0.2+b.r)>0.97), x=96+Math.cos(b.a)*b.r, z=115+Math.sin(b.a)*b.r, y=dive?SEA+2:SEA+9+Math.sin(b.a*2)*1.5; b.o.g.position.set(x,y,z); b.o.g.rotation.y=Math.PI-b.a; for(const {wg,s} of b.o.wings)wg.rotation.z=dive?s*1.1:s*Math.sin(t*5+b.r)*0.45; if(Math.hypot(x-pl.p[0],z-pl.p[2])<14)srDiscover('pelican'); }
   // manatees grazing on seagrass, drifting slowly, rising to breathe
@@ -13656,8 +13667,10 @@ const srLabCss=document.createElement('style'); srLabCss.textContent=`
 #srLab .hd span{flex:1} #srLab .hd button{width:40px;height:40px;border-radius:10px;border:none;background:#2c3446;color:#fff;font-size:18px;cursor:pointer}
 #srLab .bd{flex:1;display:flex;min-height:0}
 #srLab .cv{flex:1.5;position:relative;min-width:0;min-height:0} #srLab canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
-#srLab .sd{flex:1;overflow:auto;padding:10px 12px calc(12px + env(safe-area-inset-bottom));max-width:420px;-webkit-overflow-scrolling:touch}
-@media (orientation:portrait){ #srLab .bd{flex-direction:column} #srLab .cv{flex:none;height:46vh} #srLab .sd{max-width:none} }
+#srLab .sd{flex:1;overflow-y:auto;padding:10px 12px calc(12px + env(safe-area-inset-bottom));max-width:420px;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;display:flex;flex-direction:column}
+#srLab .sd>*{flex:none} #srLab #srLU{order:1;margin-top:0} #srLab #srLM{order:2} #srLab #srLG{order:3;margin-top:8px} #srLab #srLK{order:4}
+@media (orientation:portrait){ #srLab .bd{flex-direction:column} #srLab .cv{flex:none;height:42vh} #srLab .sd{max-width:none} }
+#srLab .ct label{display:block} #srLab .ct label input[type=range]{display:block;width:100%;margin:2px 0 0;box-sizing:border-box}
 #srLab .gd{background:#fbf6e8;color:#1a2430;border-radius:12px;padding:8px 10px;font-size:14px;line-height:1.4;font-weight:600}
 #srLab .gd b{color:#1f5f8a}
 #srLab .tk{margin-top:8px;font-size:13px} #srLab .tk div{padding:3px 0} #srLab .tk .on{color:#7fffa0}
@@ -13784,7 +13797,7 @@ SR_LABDEF.cor={title:'The Coriolis Effect',icon:'🌀',tasks:[['nh','Launch a pu
     x.strokeStyle='rgba(30,60,120,.35)'; x.lineWidth=1; for(let i=1;i<=4;i++){ x.beginPath(); x.arc(0,0,R*i/4,0,7); x.stroke(); } for(let i=0;i<12;i++){ x.beginPath(); x.moveTo(0,0); x.lineTo(Math.cos(i*Math.PI/6)*R,Math.sin(i*Math.PI/6)*R); x.stroke(); }
     x.restore(); x.fillStyle='#1a2a4a'; x.font='bold 13px sans-serif'; x.textAlign='center'; x.fillText(L.hemi==='N'?'North Pole':'South Pole',cx,cy+4); x.textAlign='left';
     // spin arrow
-    x.strokeStyle='#ffd84a'; x.lineWidth=3; const dir=L.hemi==='N'?-1:1; x.beginPath(); x.arc(cx,cy,R+10,-1.2,-0.4); x.stroke(); const ea=dir<0?-1.2:-0.4, ex2=cx+Math.cos(ea)*(R+10), ey2=cy+Math.sin(ea)*(R+10); x.fillStyle='#ffd84a'; x.beginPath(); x.arc(ex2,ey2,5,0,7); x.fill(); x.font='bold 12px sans-serif'; x.fillText(L.spin===0?'not spinning':(L.hemi==='N'?'spins counterclockwise':'spins clockwise'),cx+R*0.55,cy-R-6);
+    x.strokeStyle='#ffd84a'; x.lineWidth=3; const dir=L.hemi==='N'?-1:1; x.beginPath(); x.arc(cx,cy,R+10,-1.2,-0.4); x.stroke(); const ea=dir<0?-1.2:-0.4, ex2=cx+Math.cos(ea)*(R+10), ey2=cy+Math.sin(ea)*(R+10); x.fillStyle='#ffd84a'; x.beginPath(); x.arc(ex2,ey2,5,0,7); x.fill(); x.font='bold 12px sans-serif'; x.textAlign='right'; x.fillText(L.spin===0?'not spinning':(L.hemi==='N'?'spins counterclockwise ↺':'spins clockwise ↻'),w-8,h-8); x.textAlign='left';
     // the target and the launcher (fixed to the rotating ground: drawn in screen space here, like an observer standing on Earth)
     const T=[0,0.88], tp=[cx+T[0]*R,cy-T[1]*R]; x.font='22px sans-serif'; x.fillText('🎯',tp[0]-11,tp[1]+8); const lp=[cx,cy+0.88*R]; x.fillStyle='#2a6ad8'; x.fillRect(lp[0]-10,lp[1]-4,20,10);
     const a=L.aim*Math.PI/180; x.strokeStyle='rgba(42,106,216,.5)'; x.setLineDash([5,4]); x.lineWidth=2; x.beginPath(); x.moveTo(lp[0],lp[1]); x.lineTo(lp[0]+Math.sin(a)*R*1.76,lp[1]-Math.cos(a)*R*1.76); x.stroke(); x.setLineDash([]);
