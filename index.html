@@ -13530,9 +13530,9 @@ function srCareerSync(){ const K=srK; if(!K)return; const C=srCareer(), st=C.ste
   const tg=srObjTarget(); K.beacon.visible=!!tg&&!['labs','free'].includes(st); if(tg)K.beacon.position.set(tg[0],0,tg[1]);
   $('bSr').style.display=''; }
 function srHurtTick(dt){ const K=srK, M=K.hurt; if(!M)return; M.ph+=dt; const o=M.o;
-  if(M.inPool){ const P=SR.pools.man, x=(P[0]+P[1])/2+0.5+Math.cos(M.ph*0.15)*3, z=(P[2]+P[3])/2+0.5+Math.sin(M.ph*0.15)*2.5, rec=(srCareer().m1.days||0)/3; o.g.position.set(x,SR.G-2.6+Math.sin(M.ph*0.4)*0.2,z); o.g.rotation.set(0,-M.ph*0.15,(1-rec)*0.35,'YXZ'); o.tail.rotation.x=Math.sin(M.ph)*0.2; return; }
+  if(M.inPool){ const P=SR.pools.man, x=(P[0]+P[1])/2+0.5+Math.cos(M.ph*0.15)*3, z=(P[2]+P[3])/2+0.5+Math.sin(M.ph*0.15)*2.5, rec=(srCareer().m1.days||0)/3; o.g.position.set(x,SR.G-2.6+Math.sin(M.ph*0.4)*0.2,z); { const a=M.ph*0.15; o.g.rotation.set(0,Math.atan2(3*Math.sin(a),-2.5*Math.cos(a)),(1-rec)*0.35,'YXZ'); } o.tail.rotation.x=Math.sin(M.ph)*0.2; return; }
   if(K.cam&&K.cam.holdHurt)return; // the rescue scene moves her itself
-  const [sx,sz]=SR.manSite, x=sx+Math.sin(M.ph*0.05)*1.5, z=sz+Math.cos(M.ph*0.04)*1.2; o.g.position.set(x,srWaterTop()-0.35+Math.sin(M.ph*0.8)*0.05,z); o.g.rotation.set(-0.05,M.ph*0.03,0.4,'YXZ'); o.tail.rotation.x=Math.sin(M.ph*0.5)*0.12; } // floating at the surface, tipped over: she can't dive
+  const [sx,sz]=SR.manSite, x=sx+Math.sin(M.ph*0.05)*1.5, z=sz+Math.cos(M.ph*0.04)*1.2; o.g.position.set(x,srWaterTop()-0.35+Math.sin(M.ph*0.8)*0.05,z); { const vx=0.075*Math.cos(M.ph*0.05), vz=-0.048*Math.sin(M.ph*0.04); o.g.rotation.set(-0.05,Math.atan2(-vx,-vz),0.4,'YXZ'); } o.tail.rotation.x=Math.sin(M.ph*0.5)*0.12; } // floating at the surface, tipped over: she can't dive
 
 // ================= TALKING AND DOING THINGS (the action button / E) =================
 function srNear(p,r){ return Math.hypot(pl.p[0]-p[0],pl.p[2]-p[1])<(r||2.4)&&Math.abs(pl.p[1]-SR.G)<2.5; }
