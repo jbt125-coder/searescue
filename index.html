@@ -1469,7 +1469,7 @@ function hitAction(){
   if(drive)return; if(petTapAim())return; if(weedHit())return; if(weapon==='pole'&&!(ranchK&&onRanch())){ fishingHit(); return; } if(ranchK&&ranchHit())return; if(mansionK&&mansionHit())return; if(odyK&&odyHit())return; if(wfK&&wfHit())return; if(rjK&&rjHit())return; if(weapon==='ball'){ rkBallThrow(); return; } if(weapon==='blaster'){ if(atkCd<=0)shoot(WP.blaster); return; } if(weapon==='fists'&&rkK&&onPhilly()&&!demo&&rkPunch())return; // Rocky's rubber ball, and boxing in Philadelphia // on the ranch, hitting throws your lasso at a steer or wild horse
   swingT=0.25;
   if(aimFruit){ pickFruit(aimFruit); return; }
-  if(!aimMob&&target&&isCoral(target.b)&&!demo){ coralAsk(target); return; } // coral: take some to transplant
+  if(!aimMob&&target&&isCoral(target.b)&&!demo){ if(srK){ srToastBig('🪸 Scientists never break off whole corals! On the Reef Survey, aim at a coral and use '+(IS_TOUCH?'the 🪸 button':'E')+' to take a tiny sample.'); return; } coralAsk(target); return; } // coral: take some to transplant
   const w=WP[weapon];
   if(w.ranged){ if((aimMob||!target)){ if(atkCd<=0&&!(w.boomer&&boom))shoot(w); return; } }
   else if(aimMob){ if(atkCd<=0) attackMob(aimMob); return; }
@@ -13186,7 +13186,7 @@ function buildStationLife(){ clearStationLife(); if(srCarveRoute()>0){ for(let z
   K.beacon=srBeacon(root); K.beacon.visible=false;
   K.marks=[]; for(let k=0;k<SR_ROUTE.length-1;k++){ const [ax,az]=SR_ROUTE[k], [bx,bz]=SR_ROUTE[k+1], L=Math.hypot(bx-ax,bz-az), nx=-(bz-az)/L, nz=(bx-ax)/L; for(let u=k?6:2;u<L;u+=7){ const cx=ax+(bx-ax)*u/L, cz=az+(bz-az)*u/L; // red on the right going in from the sea ("red right returning"), green on the left
       for(const s of [-1,1]){ const g=grp(root,cx+nx*s*3.6,0,cz+nz*s*3.6), red=s>0, c=red?0xd8202a:0x1a9a3a; mcyl(g,0.35,0.45,0.9,mm(c),0,0.3,0,10); const top=new THREE.Mesh(red?new THREE.ConeGeometry(0.32,0.7,10):new THREE.CylinderGeometry(0.3,0.3,0.6,10),mm(c)); top.position.y=1.05; g.add(top); const lamp=msph(g,0.09,new THREE.MeshBasicMaterial({color:red?0xff5050:0x50ff70}),0,1.5,0); K.marks.push({g,lamp,ph:Math.random()*6}); } } }
-  srSeaBuild(K); srCareerWorld(K); dressHero(); }
+  srSeaBuild(K); srReefLifeBuild(K); srNurseryBuild(K); srSiteSync(); srSiteLifeBuild(); srCareerWorld(K); dressHero(); }
 function clearStationLife(){ const K=srK; if(!K)return; if(K.ride)srHopOff(true); document.body.classList.remove('srboat'); K.cam=null; srCareerWorldClear(K); scene.remove(K.root); K.root.traverse(o=>{ if(o.geometry)o.geometry.dispose(); if(o.material)for(const m of [].concat(o.material))if(m.userData.own||o.isSprite){ if(m.map)m.map.dispose(); m.dispose(); } }); srK=null; srHud(false); scene.fog.near=60; scene.fog.far=150; dressHero(); }
 
 // --- the sea: seagrass meadows, fish schools, dolphins, turtles, a nurse shark, stingrays, pelicans and manatees
@@ -13221,7 +13221,7 @@ function srSeaBuild(K){ const root=grp(K.root,0,0,0), S=K.sea, SEA=SR.SEA, rnd=m
   S.bubbles=[]; }
 function srSeaTick(dt){ const K=srK, S=K.sea; if(!S.schools)return; const t=K.t, SEA=SR.SEA, wl=srWaterTop(), d=new THREE.Object3D(), cam=camera.position, near=(x,z,R)=>Math.hypot(x-cam.x,z-cam.z)<(R||80);
   // fish schools
-  for(const s of S.schools){ s.ph+=dt*s.sp; const cx=s.x+Math.cos(s.ph)*s.r, cz=s.z+Math.sin(s.ph)*s.r, hd=Math.atan2(-(-Math.sin(s.ph)),-(Math.cos(s.ph)));
+  for(const s of S.schools){ s.ph+=dt*s.sp; const cx=s.cx=s.x+Math.cos(s.ph)*s.r, cz=s.cz=s.z+Math.sin(s.ph)*s.r, hd=Math.atan2(-(-Math.sin(s.ph)),-(Math.cos(s.ph)));
     const show=near(cx,cz,70); for(let j=0;j<s.f.length;j++){ const f=s.f[j]; f.a+=dt*2; d.position.set(cx+f.o[0]+Math.sin(f.a)*0.3,Math.min(wl-0.6,s.y+f.o[1]+Math.sin(f.a*0.7)*0.2),cz+f.o[2]+Math.cos(f.a)*0.3); d.rotation.set(0,hd+Math.sin(f.a*3)*0.2,0); d.scale.setScalar(show?1:0.0001); d.updateMatrix(); S.fishM.setMatrixAt(s.base+j,d.matrix); }
     if(show&&Math.hypot(cx-pl.p[0],cz-pl.p[2])<7)srDiscover(s.x>150&&s.z<120?'parrotfish':'fishschool'); }
   S.fishM.instanceMatrix.needsUpdate=true;
@@ -13242,6 +13242,7 @@ function srSeaTick(dt){ const K=srK, S=K.sea; if(!S.schools)return; const t=K.t,
   for(const m of S.manatees){ m.ph+=dt; m.h+=Math.sin(m.ph*0.05)*dt*0.1; const sp=0.25; m.x+=-Math.sin(m.h)*sp*dt; m.z+=-Math.cos(m.h)*sp*dt; if(Math.hypot(m.x-m.home[0],m.z-m.home[1])>10)m.h=Math.atan2(-(m.home[0]-m.x),-(m.home[1]-m.z));
     const f=S.floorAt(m.x,m.z), breathe=Math.max(0,Math.sin(m.ph*0.18))>0.9, y=breathe?wl-0.55:(f>0?f+0.6:wl-1.2); m.y=m.y===undefined?y:m.y+(y-m.y)*Math.min(1,dt*0.8);
     m.o.g.position.set(m.x,m.y,m.z); m.o.g.rotation.set(breathe?-0.15:0.05,m.h,0,'YXZ'); m.o.tail.rotation.x=Math.sin(m.ph*1.2)*0.2; if(Math.hypot(m.x-pl.p[0],m.z-pl.p[2])<10)srDiscover('manatee'); }
+  srReefLifeTick(dt,t);
   // spots nearby that go in the notebook
   const px=pl.p[0], pz=pl.p[2]; if(Math.hypot(px-SR.reef[0],pz-SR.reef[1])<26&&inWater(px,pl.p[1]+1,pz))srDiscover('coral'); if(pz>172&&px<226&&px>srCoast(pz)&&inWater(px,pl.p[1]+0.5,pz))srDiscover('seagrass'); if(pz<56&&px<srCoast(pz)+22&&px>srCoast(pz)-4)srDiscover('mangrove');
 }
@@ -13421,7 +13422,7 @@ const SR_RANKS=[[0,'Intern'],[150,'Research Assistant'],[400,'Marine Scientist']
 function srRank(){ const x=srCareer().xp; let r=SR_RANKS[0][1]; for(const [a,n] of SR_RANKS)if(x>=a)r=n; return r; }
 function srReward(rc,xp,why){ const C=srCareer(); C.rc+=rc; C.xp+=xp; srSave(); srHudDraw(); srToastBig('⭐ '+(why?why+' · ':'')+'+'+xp+' XP · +'+rc+' research credits'); srSfx('ding'); }
 const SR_CERTS={license:['🪪','Marine Scientist License','You passed the oceanography exam. You can now answer rescue calls.'],vessel:['🚤','Small Research Vessel Operator','You planned a safe trip with the tide and took R/V Tethys through the channel.'],
-  rescue:['🐋','Wildlife Rescue Assistant','You helped the team rescue, treat and release an injured manatee.'],survey:['🤿','Reef Survey Diver','You completed a reef fish survey on one breath-hold budget.']};
+  rescue:['🐋','Wildlife Rescue Assistant','You helped the team rescue, treat and release an injured manatee.'],survey:['🤿','Reef Survey Diver','You sampled the reef\'s corals and photographed its animals for the station\'s survey.'],coral:['🪸','Coral Restoration Specialist','You grew coral fragments in the nursery, outplanted them on a damaged reef, and documented its recovery.']};
 function srCert(k){ const C=srCareer(); if(C.certs.includes(k))return; C.certs.push(k); srSave(); const c=SR_CERTS[k]; srSfx('fanfare'); srBanner(c[0]+' Certification earned!',c[1]); }
 const SR_GEAR={notebook:['📓','Field notebook','Every animal, habitat and idea you meet is written down here. Tap 📓 any time.'],snorkel:['🤿','Snorkel set','Mask, snorkel and fins: you can stay under 3 times longer and swim a bit faster on the station\'s reef.'],radio:['📻','Field radio','Calls the station, the captain and the vet team.'],
   binoculars:['🔭','Binoculars','Watch animals closely from a safe distance, so you don\'t disturb them.'],camera:['📷','Waterproof camera','Photos are evidence: vets and scientists use them to identify animals and injuries.'],tablet:['📱','Tide tablet','Shows the tide chart and Moon phase anywhere (from the 📓 Career page).'],badge:['🪪','Station ID badge','Opens the boat, Mission Control and the rehab area.']};
@@ -13436,6 +13437,8 @@ const SR_NOTES={
   nurseshark:['🦈','Nurse shark','Ginglymostoma cirratum','species',{Habitat:'Warm reefs, under ledges and in caves.',Diet:'Crabs, shrimp, octopus, small fish: it sucks prey in.',Adaptations:'Can pump water over its gills while resting still on the bottom; sensitive barbels.',Behavior:'Sleeps by day in piles under ledges and hunts at night.',Status:'Vulnerable.'}],
   stingray:['🪁','Southern stingray','Hypanus americanus','species',{Habitat:'Sandy flats and seagrass in shallow warm water.',Diet:'Clams, worms, shrimp buried in sand.',Adaptations:'A flat body, eyes on top, a venomous tail spine for defense only.',Behavior:'Buries itself in sand. Shuffle your feet in shallow water so rays swim away!',Status:'Near Threatened.'}],
   parrotfish:['🐠','Stoplight parrotfish','Sparisoma viride','species',{Habitat:'Caribbean coral reefs.',Diet:'Algae scraped off coral rock.',Adaptations:'Beak-like teeth; grinds coral rock and poops out sand. One fish can make hundreds of kilograms of sand a year!',Behavior:'Many sleep in a mucus bubble at night.',Status:'Least Concern. Important: it keeps algae from smothering corals.'}],
+  urchin:['🦔','Long-spined sea urchin','Diadema antillarum','species',{Habitat:'Caribbean reefs, tucked into cracks by day.',Diet:'Algae, which it scrapes off the reef with five teeth.',Adaptations:'Long, hollow, venomous spines; tube feet to walk and hold on.',Behavior:'Comes out at night to graze. Its grazing clears space for baby corals to settle.',Status:'Most died in a disease outbreak in 1983, and reefs became overgrown with algae. Bringing urchins back helps reefs recover.'}],
+  octopus:['🐙','Caribbean reef octopus','Octopus briareus','species',{Habitat:'Reefs, rubble and seagrass; hides in dens.',Diet:'Crabs, shrimp, snails and fish.',Adaptations:'Changes color and texture in a split second (camouflage), squirts ink, and squeezes through tiny gaps (no bones!).',Behavior:'Hunts at night. Very smart: it can solve puzzles.',Status:'Least Concern. Fun fact: three hearts and blue blood!'}],
   fishschool:['🐟','Schooling fish','many species','species',{Habitat:'Open water, reefs and seagrass.',Diet:'Plankton or small animals.',Adaptations:'Lateral line senses tiny water movements so a whole school turns together.',Behavior:'Schooling confuses predators and saves energy.',Status:'Depends on the species.'}],
   coral:['🪸','Reef-building coral','order Scleractinia','habitat',{What:'Corals are ANIMALS: tiny polyps that build limestone skeletons.',Symbiosis:'Algae called zooxanthellae live inside the polyps and share sugar from photosynthesis; the coral gives them shelter.',Needs:'Clear, warm (but not too warm), salty water with sunlight.',Threats:'Bleaching from hot water, ocean acidification, pollution.',Value:'Reefs shelter about 25% of ocean species and protect coasts from waves.'}],
   seagrass:['🌿','Seagrass meadow','e.g. turtle grass, Thalassia testudinum','habitat',{What:'True flowering plants that live underwater (not seaweed).',Role:'Food for manatees and green turtles; a nursery for young fish.',Climate:'Seagrass stores carbon in the sediment ("blue carbon").',Threats:'Boat propeller scars, murky water, runoff.'}],
@@ -13497,7 +13500,8 @@ window.addEventListener('keydown',e=>{ if(srDlg&&!srDlg.auto&&!srLabOn()&&(e.cod
 // ================= THE STORY: WHAT TO DO NEXT =================
 const SR_LABS=[['curr','🌊','Ocean Currents'],['cor','🌀','The Coriolis Effect'],['tide','🌙','Tides'],['dens','🧪','Salinity & Density']];
 function srLabsDone(){ const C=srCareer(); return SR_LABS.filter(l=>C.labs[l[0]]).length; }
-function srObjective(){ const C=srCareer(), m=C.m1||{};
+function srObjective(){ const r=srCareer().side?srReefObjective():null; return r||srObjMain(); }
+function srObjMain(){ const C=srCareer(), m=C.m1||{};
   switch(C.step){
     case 'intro': return 'Talk to Dr. Reyes, the senior scientist (she\'s by the lab door).';
     case 'labs': return 'Training: finish the 4 lab stations in the Research Building ('+srLabsDone()+'/4 done).';
@@ -13512,7 +13516,8 @@ function srObjective(){ const C=srCareer(), m=C.m1||{};
     case 'm1_release': return 'She\'s healthy! Talk to Dr. Okafor about the release.';
     case 'free': return 'Mission complete! Explore, dive the reef, or check 📡 Mission Control for new jobs.';
   } return ''; }
-function srObjTarget(){ const C=srCareer(), K=srK; if(!K)return null; switch(C.step){ case 'intro': return [K.reyes.g.position.x,K.reyes.g.position.z]; case 'exam': return SR.st.exam; case 'm1_call': return SR.st.mc; case 'm1_tide': return SR.tideBoard; case 'm1_board': return (C.m1||{}).craft==='jet'?[K.jet.x,K.jet.z]:[K.boat.x,K.boat.z]; case 'm1_nav': case 'm1_obs': case 'm1_vet': return SR.manSite; case 'm1_rehab': case 'm1_release': return SR.vet; } return null; }
+function srObjTarget(){ if(srK&&srCareer().side)return srReefTarget(); return srObjTargetMain(); }
+function srObjTargetMain(){ const C=srCareer(), K=srK; if(!K)return null; switch(C.step){ case 'intro': return [K.reyes.g.position.x,K.reyes.g.position.z]; case 'exam': return SR.st.exam; case 'm1_call': return SR.st.mc; case 'm1_tide': return SR.tideBoard; case 'm1_board': return (C.m1||{}).craft==='jet'?[K.jet.x,K.jet.z]:[K.boat.x,K.boat.z]; case 'm1_nav': case 'm1_obs': case 'm1_vet': return SR.manSite; case 'm1_rehab': case 'm1_release': return SR.vet; } return null; }
 function srObjDist(){ const t=srObjTarget(); return t?Math.hypot(t[0]-pl.p[0],t[1]-pl.p[2]):null; }
 function srStep(s){ const C=srCareer(); C.step=s; if(s==='m1_rehab'&&C.m1)delete C.m1.tideLock; srSave(); srHudDraw(); if(srK){ srK.hudT=0; srCareerSync(); } }
 // one-off events from the world (boarding, running aground...)
@@ -13527,7 +13532,7 @@ function srCareerSync(){ const K=srK; if(!K)return; const C=srCareer(), st=C.ste
   if((wild||pool)&&!K.hurt){ const o=srManateeMesh(K.root,true); o.g.scale.setScalar(1.25); K.hurt={o,ph:0}; }
   if(!wild&&!pool&&K.hurt){ K.root.remove(K.hurt.o.g); K.hurt=null; }
   if(K.hurt)K.hurt.inPool=pool;
-  const tg=srObjTarget(); K.beacon.visible=!!tg&&!['labs','free'].includes(st); if(tg)K.beacon.position.set(tg[0],0,tg[1]);
+  const tg=srObjTarget(); K.beacon.visible=!!tg&&(!!C.side||!['labs','free'].includes(st)); srNurserySync(); if(tg)K.beacon.position.set(tg[0],0,tg[1]);
   $('bSr').style.display=''; }
 function srHurtTick(dt){ const K=srK, M=K.hurt; if(!M)return; M.ph+=dt; const o=M.o;
   if(M.inPool){ const P=SR.pools.man, x=(P[0]+P[1])/2+0.5+Math.cos(M.ph*0.15)*3, z=(P[2]+P[3])/2+0.5+Math.sin(M.ph*0.15)*2.5, rec=(srCareer().m1.days||0)/3; o.g.position.set(x,SR.G-2.6+Math.sin(M.ph*0.4)*0.2,z); { const a=M.ph*0.15; o.g.rotation.set(0,Math.atan2(3*Math.sin(a),-2.5*Math.cos(a)),(1-rec)*0.35,'YXZ'); } o.tail.rotation.x=Math.sin(M.ph)*0.2; return; }
@@ -13544,6 +13549,7 @@ function srAction(){ const K=srK; if(!K||!onStation()||demo||srDlg||K.cam||K.res
   if(!K.help){ const B=K.boat, J=K.jet;
     if(Math.hypot(pl.p[0]-B.x,pl.p[2]-B.z)<3.6)return {label:'🚤 Board R/V Tethys',fn:()=>{ if(!C.license){ srSay([['leo','Ahoy! Only licensed scientists can take R/V Tethys out. Finish your training with Dr. Reyes first, and she\'s all yours.']]); return; } srBoard(B); }};
     if(J.g.visible&&Math.hypot(pl.p[0]-J.x,pl.p[2]-J.z)<2.8)return {label:'🌊 Ride the wave runner',fn:()=>{ if(!C.jetOK){ srSay([['leo','Hey! Ask me first before you take the wave runner.']]); return; } srBoard(J); }}; }
+  { const r=srReefAction(); if(r)return r; }
   for(const n of K.npcs){ if(Math.hypot(pl.p[0]-n.g.position.x,pl.p[2]-n.g.position.z)<2.8&&Math.abs(pl.p[1]-n.g.position.y)<2.5)return {label:'💬 Talk to '+n.name.replace(/ \(.*\)/,''),fn:()=>srTalk(n)}; }
   const S=SR.st; for(const [k,ic,nm] of SR_LABS)if(srNear(S[k]))return {label:ic+' '+nm+' lab',fn:()=>{ if(C.step==='intro'){ srSay([['priya','Hi! Dr. Reyes wants to welcome you first. She\'s by the east door.']]); return; } srLabOpen(k); }};
   if(srNear(S.exam))return {label:'🎓 Certification Desk',fn:srExamDesk};
@@ -13599,11 +13605,11 @@ function srLicenseCard(){ const C=srCareer(); if(document.pointerLockElement)doc
 // ================= MISSION CONTROL =================
 function srMissionControl(){ const C=srCareer(); if(C.step==='m1_call')return srRadioCall();
   if(document.pointerLockElement)document.exitPointerLock(); paused=true;
-  const ms=[['🐋','The Injured Manatee','Boat-strike rescue in the seagrass lagoon.',C.m1.done?'✅ Done':C.license?'In progress':'🔒 Needs license'],['🤿','Reef Fish Survey','Swim through the 6 survey rings on the reef. Snorkel air is limited: plan your dives!',C.license?(C.survey.best?'Best: '+C.survey.best+' s':'Available'):'🔒 Needs license'],
-    ['🐬','The Stranded Dolphin','Chapter 2 · coming soon','🔒'],['🦤','The Tangled Pelican','Chapter 2 · coming soon','🔒'],['🐢','Sea Turtle Nesting Night','Chapter 2 · coming soon','🔒'],['🐟','The Fish Hatchery','Chapter 3 · coming soon','🔒'],['🪸','Coral Reef Restoration','Chapter 3 · coming soon','🔒']];
-  $('mbox').innerHTML='<h2>📡 Mission Control</h2><div class="say">Calls from boaters, beach patrols and fishermen come in here. Licensed scientists respond.</div>'+ms.map((m,i)=>'<div class="item'+(m[3].startsWith('🔒')?' srLock':'')+'"><div class="ic">'+m[0]+'</div><div class="tx"><b>'+m[1]+'</b><div class="fx">'+m[2]+'</div></div>'+(i===1&&C.license?'<button class="ibtn" id="srSurvey">Start</button>':'<div style="font-size:12px;font-weight:800;white-space:nowrap">'+m[3]+'</div>')+'</div>').join('')+
+  const ms=[['🐋','The Injured Manatee','Boat-strike rescue in the seagrass lagoon.',C.m1.done?'✅ Done':C.license?'In progress':'🔒 Needs license'],['🤿','Reef Survey','Collect 2 samples of each coral color and photograph 6 reef animals, then set up the recovery tanks.',!C.license?'🔒 Needs license':srReefC().s1==='done'?'✅ Done':C.side==='reef1'?'In progress':'start1'],
+    ['🐬','The Stranded Dolphin','Chapter 2 · coming soon','🔒'],['🦤','The Tangled Pelican','Chapter 2 · coming soon','🔒'],['🐢','Sea Turtle Nesting Night','Chapter 2 · coming soon','🔒'],['🐟','The Fish Hatchery','Chapter 3 · coming soon','🔒'],['🪸','Coral Reef Restoration','Microscope, healthy fragments, outplanting on a damaged reef, and watching it recover.',srReefC().s2==='done'?'✅ Done':srReefC().s1!=='done'?'🔒 After the Reef Survey':C.side==='reef2'?'In progress':'start2']];
+  $('mbox').innerHTML='<h2>📡 Mission Control</h2><div class="say">Calls from boaters, beach patrols and fishermen come in here. Licensed scientists respond.</div>'+ms.map((m,i)=>'<div class="item'+(m[3].startsWith('🔒')?' srLock':'')+'"><div class="ic">'+m[0]+'</div><div class="tx"><b>'+m[1]+'</b><div class="fx">'+m[2]+'</div></div>'+(m[3]==='start1'||m[3]==='start2'?'<button class="ibtn" id="srMc_'+m[3]+'">Start</button>':'<div style="font-size:12px;font-weight:800;white-space:nowrap">'+m[3]+'</div>')+'</div>').join('')+
     '<div class="row"><button class="mbtn" id="srMcOk">Close</button></div>';
-  $('modal').style.display='flex'; tap($('srMcOk'),closeMenu); if($('srSurvey'))tap($('srSurvey'),()=>{ closeMenu(); srSurveyStart(); }); }
+  $('modal').style.display='flex'; tap($('srMcOk'),closeMenu); if($('srMc_start1'))tap($('srMc_start1'),()=>srReefStart(1)); if($('srMc_start2'))tap($('srMc_start2'),()=>srReefStart(2)); }
 function srRadioCall(){ srSfx('radio'); srSay([['radio','"Station, this is Beach Patrol 2. We\'ve got a manatee floating at the surface in the seagrass lagoon, south of the sandbar. She\'s tipped on her side and doesn\'t seem able to dive. Looks like fresh marks on her back."'],
   ['reyes','That sounds like a boat strike. You\'re licensed now, so this one\'s yours. Your job: get there safely, observe from the boat, and report to the vet team. Trained rescuers do the handling.'],
   ['reyes','The lagoon is behind the sandbar. The only way in is the channel, and Tethys can only cross it when the tide is high enough. Check the 📈 Tide Board on the dock and plan your departure.'],
@@ -13729,13 +13735,170 @@ function srSurveyTick(dt){ const K=srK, S=K.survey; if(!S)return; S.t+=dt; for(c
   if(S.got>=6){ const C=srCareer(), tm=Math.round(S.t); const best=!C.survey.best||tm<C.survey.best; if(best)C.survey.best=tm; srSave(); srSurveyEnd(); srReward(30,60,'Reef survey in '+tm+' s'+(best?' (new best!)':'')); srCert('survey'); } }
 function srAirRate(){ return onStation()&&srCareer().gear.includes('snorkel')?1/3:1; }
 
+// ================= THE REEF: SURVEY AND RESTORATION =================
+// Mission 1, the Reef Survey: take 2 small samples of each coral colour and photograph 6 reef animals, then set up the
+// Coral Nursery's recovery tanks and put the samples in. Mission 2, Coral Reef Restoration: look at a polyp under the
+// microscope, pick the healthy fragments, photograph a damaged patch of reef, outplant the fragments there with the dive
+// team, then come back months later to photograph the recovery. Real coral blocks go in and grow.
+const SR_NURSERY=[32.5,162], SR_CORALS=[['pink','Pink',0xff6ea0],['orange','Orange',0xff8c32],['purple','Purple',0xa050e6]];
+const SR_PHOTO=['parrotfish','fishschool','greenturtle','nurseshark','urchin','octopus'];
+function srReefC(){ const C=srCareer(); if(!C.reef)C.reef={s1:'',s2:'',samples:{pink:0,orange:0,purple:0},cut:[],pics:{},spots:null,done:[]}; return C.reef; }
+function srCoralKey(id){ return id===ID.coral_pink?'pink':id===ID.coral_orange?'orange':id===ID.coral_purple?'purple':null; }
+function srCoralId(k){ return k==='pink'?ID.coral_pink:k==='orange'?ID.coral_orange:ID.coral_purple; }
+// --- the new reef animals: long-spined sea urchins and a reef octopus that changes colour
+function srUrchinMesh(par){ const g=grp(par,0,0,0), b=mm(0x1a1420); msph(g,0.22,b,0,0.18,0,1,0.8,1); for(let i=0;i<16;i++){ const a=i/16*Math.PI*2, e=0.2+(i%3)*0.35, s=mcyl(g,0.012,0.025,0.75,b,0,0,0,4); s.position.set(Math.cos(a)*Math.cos(e)*0.4,0.18+Math.sin(e)*0.4,Math.sin(a)*Math.cos(e)*0.4); s.lookAt(new THREE.Vector3(Math.cos(a)*Math.cos(e)*2,0.18+Math.sin(e)*2,Math.sin(a)*Math.cos(e)*2).add(g.position)); s.rotateX(Math.PI/2); } return g; }
+function srOctoMesh(par){ const g=grp(par,0,0,0), mat=new THREE.MeshLambertMaterial({color:0x8a5a3a}); mat.userData.own=true; msph(g,0.32,mat,0,0.45,0.1,1,1.25,1.1); for(const s of[-1,1]){ msph(g,0.07,mm(0xf4e8a0),s*0.17,0.38,-0.18); msph(g,0.035,mm(0x111111),s*0.18,0.38,-0.24); }
+  const arms=[]; for(let i=0;i<8;i++){ const a=i/8*Math.PI*2, A=grp(g,Math.cos(a)*0.2,0.2,Math.sin(a)*0.2); A.rotation.y=-a; const seg=[]; let par2=A; for(let k=0;k<3;k++){ const p=grp(par2,k?0.28:0,0,0); mb(p,0.3,0.08-k*0.02,0.1-k*0.02,mat,0.14,0,0); seg.push(p); par2=p; } arms.push({A,seg,ph:i}); } return {g,mat,arms}; }
+function srReefLifeBuild(K){ const S=K.sea, rnd=mulberry32(seed+77); S.urchins=[]; for(let t=0;t<200&&S.urchins.length<10;t++){ const a=rnd()*Math.PI*2, d=Math.sqrt(rnd()), x=SR.reef[0]+Math.cos(a)*d*26, z=SR.reef[1]+Math.sin(a)*d*16, f=S.floorAt(x,z); if(f<0||SR.SEA-f<2)continue; const u=srUrchinMesh(K.root); u.position.set(x,f,z); S.urchins.push(u); }
+  for(let t=0;t<200;t++){ const x=SR.reef[0]+10+rnd()*10, z=SR.reef[1]-6+rnd()*10, f=S.floorAt(x,z); if(f<0||SR.SEA-f<2)continue; S.octo=srOctoMesh(K.root); S.octo.g.position.set(x,f,z); S.octo.home=[x,f,z]; break; } }
+function srReefLifeTick(dt,t){ const S=srK.sea; if(S.octo){ const O=S.octo, near=Math.hypot(pl.p[0]-O.g.position.x,pl.p[2]-O.g.position.z); O.g.rotation.y=Math.sin(t*0.2)*0.6;
+    for(const a of O.arms)a.seg.forEach((p,k)=>{ p.rotation.z=Math.sin(t*1.5+a.ph+k)*0.35-0.25; p.rotation.y=Math.sin(t*0.9+a.ph*2)*0.2; });
+    const camo=near<6?Math.min(1,(6-near)/3):0, base=new THREE.Color(0x8a5a3a), reef=new THREE.Color().setHSL(((t*0.03)%1),0.5,0.45); O.mat.color.copy(base).lerp(reef,0.6*(1-camo)).lerp(new THREE.Color(0xd8c8a8),camo*0.7); // it changes colour: mottled like the reef, pale when you come close
+    if(near<7)srDiscover('octopus'); }
+  for(const u of S.urchins||[])if(Math.hypot(pl.p[0]-u.position.x,pl.p[2]-u.position.z)<5){ srDiscover('urchin'); break; } }
+// where each reef animal is right now (for the camera)
+function srCritterPos(k){ const S=srK.sea, me=camera.position, best=list=>{ let b=null,bd=1e9; for(const p of list){ const d=me.distanceTo(p); if(d<bd){ bd=d; b=p; } } return b; };
+  if(k==='parrotfish'&&S.schools){ const s=S.schools[0]; return new THREE.Vector3(s.cx||s.x,s.y,s.cz||s.z); }
+  if(k==='fishschool'&&S.schools)return best(S.schools.slice(1,3).map(s=>new THREE.Vector3(s.cx||s.x,s.y,s.cz||s.z)));
+  if(k==='greenturtle')return best(S.turtles.map(q=>q.o.g.position.clone()));
+  if(k==='nurseshark')return S.shark.g.position.clone();
+  if(k==='urchin'&&S.urchins&&S.urchins.length)return best(S.urchins.map(u=>u.position.clone().add(new THREE.Vector3(0,0.2,0))));
+  if(k==='octopus'&&S.octo)return S.octo.g.position.clone().add(new THREE.Vector3(0,0.4,0));
+  return null; }
+function srInView(p,maxD,cone){ if(!p)return false; const v=p.clone().sub(camera.position), d=v.length(); if(d>maxD)return false; return v.normalize().dot(lookDir())>(cone||0.85); }
+// --- photos: the real game view, shrunk into a little picture for the notebook
+const srFlashEl=document.createElement('div'); srFlashEl.style.cssText='position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:13;transition:opacity .35s'; document.body.appendChild(srFlashEl);
+function srSnap(){ let url=null; try{ renderer.render(scene,camera); const s=renderer.domElement, c=document.createElement('canvas'); c.width=240; c.height=150; const x=c.getContext('2d'), ar=240/150; let w=s.width,h=s.width/ar; if(h>s.height){ h=s.height; w=h*ar; } x.drawImage(s,(s.width-w)/2,(s.height-h)/2,w,h,0,0,240,150); url=c.toDataURL('image/jpeg',0.72); }catch(e){}
+  srSfx('shutter'); srFlashEl.style.transition='none'; srFlashEl.style.opacity=0.85; requestAnimationFrame(()=>requestAnimationFrame(()=>{ srFlashEl.style.transition='opacity .35s'; srFlashEl.style.opacity=0; })); return url; }
+
+// --- the Coral Nursery: three recovery tanks on the station's apron, with fragments on plugs that grow
+function srNurseryBuild(K){ const G=SR.G, root=grp(K.root,0,0,0), glass=new THREE.MeshLambertMaterial({color:0xcff0ff,transparent:true,opacity:0.28,depthWrite:false}), water=new THREE.MeshLambertMaterial({color:0x2a9ad8,transparent:true,opacity:0.45,depthWrite:false}); glass.userData.own=water.userData.own=true;
+  K.frags=[]; SR_CORALS.forEach(([k,,col],i)=>{ const x=28.5+i*4, t=grp(root,x,G,SR_NURSERY[1]); for(const [a,b] of [[-0.8,-3.2],[0.8,-3.2],[-0.8,3.2],[0.8,3.2]])mb(t,0.12,0.9,0.12,mm(0x8a8f98),a,0.45,b); mb(t,2,0.1,7,mm(0x8a8f98),0,0.9,0); mb(t,2,0.8,7,glass,0,1.35,0); mb(t,1.9,0.6,6.9,water,0,1.25,0);
+    const bar=mb(t,1.6,0.12,6.4,new THREE.MeshBasicMaterial({color:0xbfe8ff}),0,2.9,0); mb(t,0.06,1.2,0.06,mm(0x8a8f98),0,2.3,-3); mb(t,0.06,1.2,0.06,mm(0x8a8f98),0,2.3,3);
+    for(let j=0;j<2;j++){ const p=grp(t,0,1.0,-1.5+j*3); mcyl(p,0.12,0.14,0.12,mm(0xf4f4f0),0,0,0,8); const f=grp(p,0,0.06,0), m=mm(col); for(let b=0;b<5;b++){ const br=mb(f,0.07,0.35,0.07,m,(b-2)*0.05,0.17,0); br.rotation.z=(b-2)*0.35; } f.visible=false; K.frags.push({k,f}); }
+    const l=labelSprite('🪸 '+k[0].toUpperCase()+k.slice(1)+' coral tank'); l.position.set(0,3.4,0); l.scale.multiplyScalar(0.7); t.add(l); });
+  const s=labelSprite('🪸 Coral Nursery'); s.position.set(SR_NURSERY[0],G+4.4,SR_NURSERY[1]); root.add(s); K.nurseryG=root; }
+function srNurserySync(){ const K=srK, R=srReefC(); if(!K||!K.frags)return; const on=R.s1==='done', grow=R.s2==='site'||R.s2==='outplant'||R.s2==='monitor'||R.s2==='after'||R.s2==='done'?1:R.s2==='lab'?0.55:0.25;
+  K.frags.forEach((F,i)=>{ const out=R.s2==='monitor'||R.s2==='after'||R.s2==='done'; F.f.visible=on&&!out; F.f.scale.setScalar(0.6+grow*1.1); }); }
+// --- the restoration site: a broken patch of reef with numbered stakes, and Marcus diving there
+function srSiteFind(){ const S=srK.sea; for(const [cx,cz] of [[194,94],[188,96],[198,86],[170,96],[160,74],[184,70]]){ let ok=true; const spots=[]; for(let i=0;i<6;i++){ const a=i/6*Math.PI*2, x=Math.round(cx+Math.cos(a)*3.5), z=Math.round(cz+Math.sin(a)*3.5), f=S.floorAt(x+0.5,z+0.5); if(f<0||SR.SEA-f<2||SR.SEA-f>7){ ok=false; break; } spots.push([x,f,z]); } if(ok)return {c:[cx,cz],spots}; } return null; }
+function srSiteMake(){ const R=srReefC(); if(R.site)return true; const F=srSiteFind(); if(!F)return false; const [cx,cz]=F.c, rnd=mulberry32(7);
+  for(let x=cx-7;x<=cx+7;x++)for(let z=cz-7;z<=cz+7;z++){ if(Math.hypot(x-cx,z-cz)>7)continue; for(let y=2;y<=SR.SEA;y++)if(isCoral(get(x,y,z)))world[idx(x,y,z)]=ID.water; } // the storm broke the coral here...
+  for(let x=cx-6;x<=cx+6;x++)for(let z=cz-6;z<=cz+6;z++){ if(Math.hypot(x-cx,z-cz)>6||rnd()<0.6)continue; let y=SR.SEA; while(y>1&&get(x,y,z)===ID.water)y--; if(get(x,y+1,z)===ID.water&&!F.spots.some(s=>s[0]===x&&s[2]===z))world[idx(x,y,z)]=ID.quartz; } // ...and left white rubble
+  for(let z=cz-8;z<=cz+8;z+=8)for(let x=cx-8;x<=cx+8;x+=8)markDirty(x,z); coralW=null; R.site=F.c; R.spots=F.spots.map(s=>s.concat([0])); srSave(); queueSave(); return true; }
+function srSiteSync(){ const K=srK, R=srReefC(); if(!K)return; if(K.siteG){ K.root.remove(K.siteG); K.siteG=null; K.diver=null; } if(!R.site||!['site','outplant','monitor','after','done'].includes(R.s2))return;
+  const g=grp(K.root,0,0,0); K.siteG=g; K.stakes=[]; R.spots.forEach((s,i)=>{ const st=grp(g,s[0]+0.5,s[1],s[2]+0.5); mcyl(st,0.04,0.04,1.1,mm(0x9aa0a8),0.45,0.55,0.45,6); const tag=mb(st,0.22,0.16,0.02,mm(0xff8a1a),0.45,1.0,0.45); const l=labelSprite('#'+(i+1)); l.position.set(0.45,1.5,0.45); l.scale.multiplyScalar(0.45); st.add(l); K.stakes.push({st,l}); });
+  if(R.s2==='site'||R.s2==='outplant'){ const L=cleanLook(Object.assign({},LOOK0,SR_LOOKS.tech2,{glasses:'goggles',back:'backpack',backC:'#ffd23a'})), d=odPerson(g,R.site[0]+2,R.spots[0][1]+1.4,R.site[1]+2,0,L); d.g.rotation.x=-1.1; K.diver=d; } }
+function srSiteCoral(){ const R=srReefC(); if(!R.site)return 0; const [cx,cz]=R.site; let n=0; for(let x=cx-7;x<=cx+7;x++)for(let z=cz-7;z<=cz+7;z++)for(let y=2;y<=SR.SEA;y++)if(isCoral(get(x,y,z)))n++; return n; }
+// months later: each outplant grows into a colony, and fish, urchins and a turtle move in
+function srSiteGrow(){ const R=srReefC(), rnd=mulberry32(Date.now()|0); for(const s of R.spots){ if(!s[3])continue; const id=srCoralId(s[4]||'pink'), grown=[[s[0],s[1],s[2]]];
+    for(let k=0;k<60&&grown.length<9;k++){ const [x,y,z]=grown[Math.floor(rnd()*grown.length)], nx=x+Math.floor(rnd()*3)-1, ny=y+Math.floor(rnd()*2), nz=z+Math.floor(rnd()*3)-1; if(coralOK(nx,ny,nz)){ world[idx(nx,ny,nz)]=id; grown.push([nx,ny,nz]); } } }
+  const [cx,cz]=R.site; for(let z=cz-8;z<=cz+8;z+=8)for(let x=cx-8;x<=cx+8;x+=8)markDirty(x,z); coralW=null; R.grown=1; srSave(); queueSave(); srSiteLifeBuild(); }
+function srSiteLifeBuild(){ const K=srK, R=srReefC(); if(!K||!R.grown||K.siteLife||!R.site)return; const g=grp(K.root,0,0,0), M=new THREE.InstancedMesh(srFishGeo(),new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide}),24), col=new THREE.Color();
+  for(let i=0;i<24;i++){ col.setHex(i%2?0xffd23a:0x3ad8a0); M.setColorAt(i,col); } if(M.instanceColor)M.instanceColor.needsUpdate=true; g.add(M); const f=srK.sea.floorAt(R.site[0],R.site[1]); const urch=[0,1,2].map(i=>{ const u=srUrchinMesh(g), s=R.spots[i*2]; u.position.set(s[0]-0.6,s[1],s[2]+0.9); return u; });
+  K.siteLife={g,M,y:(f>0?f:6)+1.6,ph:0,f:Array.from({length:24},(_,i)=>({a:i*0.7,o:[(Math.random()-0.5)*2.4,(Math.random()-0.5)*1.2,(Math.random()-0.5)*2.4]}))}; }
+function srSiteLifeTick(dt){ const L=srK.siteLife, R=srReefC(); if(!L)return; L.ph+=dt*0.35; const d=new THREE.Object3D(), cx=R.site[0]+Math.cos(L.ph)*3, cz=R.site[1]+Math.sin(L.ph)*3, hd=Math.atan2(Math.sin(L.ph),-Math.cos(L.ph));
+  L.f.forEach((f,i)=>{ f.a+=dt*2; d.position.set(cx+f.o[0],Math.min(srWaterTop()-0.6,L.y+f.o[1]+Math.sin(f.a)*0.15),cz+f.o[2]); d.rotation.set(0,hd+Math.sin(f.a*3)*0.2,0); d.updateMatrix(); L.M.setMatrixAt(i,d.matrix); }); L.M.instanceMatrix.needsUpdate=true; }
+
+// --- what you can do on the reef missions (asked by srAction)
+function srReefAction(){ const K=srK, C=srCareer(), R=srReefC(); if(!C.side)return null; const wet=inWater(pl.p[0],pl.p[1]+0.5,pl.p[2]);
+  if(C.side==='reef1'&&R.s1==='go'){
+    let info=null; // a coral in the crosshair: sample it if you still need that colour; otherwise the camera comes first
+    if(target&&isCoral(target.b)){ const k=srCoralKey(target.b), key=target.x+','+target.y+','+target.z, nm=k[0].toUpperCase()+k.slice(1);
+      if(R.samples[k]>=2)info={label:'🪸 You have 2 '+nm.toLowerCase()+' samples already',fn:()=>srToastBig('🪸 You already have both '+nm.toLowerCase()+' samples. Look for the other colors!')};
+      else if(R.cut.includes(key))info={label:'🪸 Already sampled this coral',fn:()=>srToastBig('🪸 You already took a piece of this colony. Sample a different one, so you don\'t stress any coral too much.')};
+      else return {label:'🪸 Take a small '+nm.toLowerCase()+' coral sample ('+(R.samples[k]+1)+'/2)',fn:()=>srTakeSample(target,k)}; }
+    for(const k of SR_PHOTO){ if(R.pics[k])continue; const p=srCritterPos(k); if(srInView(p,k==='urchin'||k==='octopus'?7:11,0.82))return {label:'📷 Photograph the '+SR_NOTES[k][1].toLowerCase(),fn:()=>srPhotoCritter(k)}; }
+    if(info)return info; }
+  if(C.side==='reef1'&&R.s1==='tanks'&&srNear(SR_NURSERY,6.5))return {label:'🪸 Set up the recovery tanks',fn:srTankSetup};
+  if(C.side==='reef2'){ if(R.s2==='lab'&&srNear(SR_NURSERY,6.5))return {label:'🔬 Coral lab: microscope and health check',fn:srCoralLab};
+    if(R.s2==='monitor'&&srNear(SR_NURSERY,6.5))return {label:'⏩ Let the reef grow (3 months)',fn:srReefWait};
+    const sc=R.site&&new THREE.Vector3(R.site[0],R.spots[0][1]+0.5,R.site[1]);
+    if((R.s2==='site'||R.s2==='after')&&sc&&srInView(sc,16,0.6))return {label:R.s2==='site'?'📷 Take a "before" photo of the damaged reef':'📷 Take an "after" photo of the restored reef',fn:()=>srSitePhoto(R.s2==='site'?'before':'after')};
+    if(R.s2==='outplant')for(let i=0;i<R.spots.length;i++){ const s=R.spots[i]; if(s[3])continue; if(Math.hypot(pl.p[0]-s[0]-0.5,pl.p[2]-s[2]-0.5)<2.6&&pl.p[1]<SR.SEA+1.2)return {label:'🪸 Attach fragment at stake #'+(i+1),fn:()=>srOutplant(i)}; } }
+  return null; }
+function srTakeSample(t,k){ const R=srReefC(); R.samples[k]++; R.cut.push(t.x+','+t.y+','+t.z); srSave(); srSfx('shutter'); burst(t.x,t.y+0.5,t.z,new THREE.Color(SR_CORALS.find(c=>c[0]===k)[2]),6); srDiscover('coral');
+  srToastBig('🪸 Sample in the collection bag: '+SR_CORALS.map(([c,n])=>n+' '+R.samples[c]+'/2').join(' · ')+'. (Just a thumb-sized clipping: the colony keeps growing.)',4200); srReefCheck(); }
+function srPhotoCritter(k){ const R=srReefC(), url=srSnap(); R.pics[k]=url||'x'; srSave(); srDiscover(k); srToastBig('📷 Photo of the '+SR_NOTES[k][1].toLowerCase()+' saved to your notebook ('+SR_PHOTO.filter(q=>R.pics[q]).length+'/6 animals).'); srReefCheck(); }
+function srReefCheck(){ const R=srReefC(); srHudDraw(); if(R.s1!=='go')return; const samples=SR_CORALS.every(([c])=>R.samples[c]>=2), pics=SR_PHOTO.every(k=>R.pics[k]); if(!samples||!pics)return;
+  R.s1='tanks'; srSave(); srCareerSync(); srReward(30,60,'Reef survey done'); setTimeout(()=>srSay([['reyes','Great survey! 6 coral samples and photos of 6 reef animals. Now bring the samples back to the 🪸 Coral Nursery by the rehab pools, and set up the recovery tanks before they go in.']]),900); }
+// the tanks: temperature, salinity and light have to suit coral before the samples go in
+function srTankSetup(){ if(document.pointerLockElement)document.exitPointerLock(); paused=true; let T=22, S=30, Li=10;
+  $('mbox').innerHTML='<h2>🪸 Recovery Tanks</h2><div class="say">Corals are fussy. Set the tanks to match a healthy reef before the samples go in. Your thermometer, refractometer and light meter are hooked up.</div>'+
+    '<label style="display:block;margin-top:8px;font-weight:800">🌡️ Water temperature: <span id="srTkTv"></span><input type="range" id="srTkT" min="16" max="34" value="'+T+'" style="width:100%"></label>'+
+    '<label style="display:block;margin-top:8px;font-weight:800">🧂 Salinity: <span id="srTkSv"></span><input type="range" id="srTkS" min="20" max="42" value="'+S+'" style="width:100%"></label>'+
+    '<label style="display:block;margin-top:8px;font-weight:800">💡 Light: <span id="srTkLv"></span><input type="range" id="srTkL" min="0" max="100" value="'+Li+'" style="width:100%"></label>'+
+    '<div id="srTkMsg" style="min-height:22px;font-weight:800;margin-top:8px"></div><div class="row"><button class="mbtn" id="srTkGo">🪸 Place the samples</button><button class="mbtn gray" id="srTkX">Later</button></div>';
+  $('modal').style.display='flex'; const upd=()=>{ $('srTkTv').textContent=T+' °C'; $('srTkSv').textContent=S+' ppt'; $('srTkLv').textContent=Li<15?'off / dark':Li<40?'dim':Li<=80?'bright, like shallow sunlit water':'blazing'; }; upd();
+  [['srTkT',v=>T=v],['srTkS',v=>S=v],['srTkL',v=>Li=v]].forEach(([id,f])=>$(id).addEventListener('input',e=>{ f(+e.target.value); upd(); })); tap($('srTkX'),closeMenu);
+  tap($('srTkGo'),()=>{ const m=$('srTkMsg'), bad=T<24?'Too cold: reef corals grow best around 24–28 °C.':T>29?'Too warm! Water above about 29–30 °C makes corals bleach: they push out their algae.':S<33?'Not salty enough: corals need full-strength seawater, about 35 ppt.':S>37?'Too salty: aim for about 35 ppt, like the open sea.':Li<40?'Too dark! Coral gets most of its food from algae living in it, and the algae need sunlight to photosynthesize.':Li>80?'Too bright: that much light stresses the algae. Aim for bright, shallow-reef light.':null;
+    if(bad){ srSfx('wrong'); m.style.color='#ffb070'; m.textContent=bad; return; }
+    const R=srReefC(); R.s1='done'; R.done.push('survey'); srCareer().side=null; srSave(); closeMenu(); srNurserySync(); srCareerSync(); srCert('survey'); srReward(40,80,'Samples in the nursery');
+    setTimeout(()=>srSay([['reyes','Perfect conditions: warm, salty, bright, and clean water flowing through. Your fragments will grow here safely.'],['reyes','That opens up our next job: 🪸 Coral Reef Restoration. A storm broke up part of the reef. When you\'re ready, start it from 📡 Mission Control.']]),3600); }); }
+// --- mission 2: the coral lab (a polyp under the microscope, then pick the healthy fragments)
+function srCoralLab(){ if(document.pointerLockElement)document.exitPointerLock(); paused=true; const parts=[['tentacles','Tap the TENTACLES','✅ Tentacles: they have stinging cells (nematocysts) that catch tiny plankton at night.'],['mouth','Tap the MOUTH','✅ The mouth is in the middle. Food goes in and waste comes out the same opening!'],['algae','Tap the ALGAE (the little brown-green dots)','✅ Zooxanthellae: tiny algae living inside the coral tissue. They photosynthesize and share sugar with the coral. That\'s symbiosis, and it\'s also where corals get their color.'],['skeleton','Tap the SKELETON cup at the bottom','✅ The polyp builds this limestone (calcium carbonate) cup. Millions of them together build a reef!']];
+  let pi=0, phase='micro'; const picked=new Set(); const FR=[['pink',1],['orange',1],['purple',0,'bleached','Bleached: completely white. It pushed out its algae in hot water and is starving.'],['pink',1],['orange',0,'band','Black band disease: a dark band is killing tissue as it moves across.'],['purple',1],['orange',1],['purple',1],['pink',0,'algae','Overgrown by seaweed-like algae: it\'s being smothered and shaded.']];
+  $('mbox').innerHTML='<h2>🔬 Coral Lab</h2><div class="say" id="srClG"></div><canvas id="srClC" style="width:100%;height:240px;display:block;border-radius:12px;background:#0a2a3a;touch-action:none"></canvas><div id="srClM" style="min-height:22px;font-weight:800;margin-top:8px"></div><div class="row"><button class="mbtn" id="srClGo" style="display:none">Done</button><button class="mbtn gray" id="srClX">Later</button></div>';
+  $('modal').style.display='flex'; const cv=$('srClC'), guide=$('srClG'), msg=$('srClM');
+  const draw=()=>{ const r=cv.getBoundingClientRect(), dpr=Math.min(2,devicePixelRatio||1); cv.width=r.width*dpr; cv.height=r.height*dpr; const x=cv.getContext('2d'); x.setTransform(dpr,0,0,dpr,0,0); const w=r.width, h=r.height; x.fillStyle='#0a2a3a'; x.fillRect(0,0,w,h);
+    if(phase==='micro'){ guide.innerHTML='Corals are <b>animals</b>! Each bump on a coral is a tiny <b>polyp</b>, like a little upside-down jellyfish in a stone cup. '+(pi<parts.length?'<b>'+parts[pi][1]+'</b>':'');
+      x.save(); x.beginPath(); x.arc(w/2,h/2,Math.min(w,h)*0.47,0,7); x.clip(); x.fillStyle='#123848'; x.fillRect(0,0,w,h); const cx=w/2, cy=h*0.55, s=Math.min(w,h)/240;
+      x.fillStyle='#d8d0b8'; x.beginPath(); x.moveTo(cx-60*s,cy+70*s); x.lineTo(cx+60*s,cy+70*s); x.lineTo(cx+45*s,cy+10*s); x.lineTo(cx-45*s,cy+10*s); x.fill(); // the limestone cup
+      x.fillStyle='#e89a7a'; x.fillRect(cx-35*s,cy-30*s,70*s,50*s); // the body
+      for(let i=0;i<10;i++){ const a=-Math.PI+i/9*Math.PI, ex=cx+Math.cos(a)*70*s, ey=cy-30*s+Math.sin(a)*60*s; x.strokeStyle='#f2b090'; x.lineWidth=9*s; x.lineCap='round'; x.beginPath(); x.moveTo(cx+Math.cos(a)*25*s,cy-30*s); x.quadraticCurveTo(cx+Math.cos(a)*50*s,cy-30*s+Math.sin(a)*20*s,ex,ey); x.stroke(); x.fillStyle='#fff'; for(let k=1;k<4;k++){ x.beginPath(); x.arc(cx+Math.cos(a)*(25+k*14)*s,cy-30*s+Math.sin(a)*k*14*s,1.6*s,0,7); x.fill(); } }
+      x.fillStyle='#7a2a2a'; x.beginPath(); x.ellipse(cx,cy-30*s,14*s,6*s,0,0,7); x.fill(); // the mouth
+      x.fillStyle='#7a6a2a'; for(let i=0;i<26;i++){ x.beginPath(); x.arc(cx-30*s+((i*37)%60)*s,cy-24*s+((i*23)%40)*s,3*s,0,7); x.fill(); } x.restore(); }
+    else { guide.innerHTML='These are <b>your survey samples</b> after weeks in the tanks. Not all of them are doing well. <b>Tap every HEALTHY fragment</b> to take to the reef (healthy coral is colorful with its polyps out), then press Done.';
+      const cw=w/3, ch=h/3; FR.forEach((f,i)=>{ const cx=(i%3)*cw+cw/2, cy=Math.floor(i/3)*ch+ch/2, col=SR_CORALS.find(c=>c[0]===f[0])[2], s=Math.min(cw,ch)/80; x.fillStyle=picked.has(i)?'rgba(127,255,160,.25)':'rgba(255,255,255,.05)'; x.fillRect(cx-cw/2+3,cy-ch/2+3,cw-6,ch-6);
+        let c='#'+col.toString(16).padStart(6,'0'); if(f[2]==='bleached')c='#f4f4f0'; x.fillStyle='#f4f4f0'; x.fillRect(cx-10*s,cy+18*s,20*s,8*s); x.strokeStyle=c; x.lineWidth=7*s; x.lineCap='round';
+        for(let b=-2;b<=2;b++){ x.beginPath(); x.moveTo(cx,cy+18*s); x.lineTo(cx+b*12*s,cy-18*s); x.stroke(); if(f[1]){ x.fillStyle='#fff8'; x.beginPath(); x.arc(cx+b*12*s,cy-20*s,2.5*s,0,7); x.fill(); } }
+        if(f[2]==='band'){ x.strokeStyle='#1a1a1a'; x.lineWidth=5*s; x.beginPath(); x.moveTo(cx-26*s,cy); x.lineTo(cx+26*s,cy); x.stroke(); }
+        if(f[2]==='algae'){ x.fillStyle='#3a7a2a'; for(let k=0;k<12;k++){ x.beginPath(); x.arc(cx+(k%4-1.5)*12*s,cy-16*s+Math.floor(k/4)*12*s,6*s,0,7); x.fill(); } }
+        if(picked.has(i)){ x.fillStyle='#7fffa0'; x.font='bold '+(14*s)+'px sans-serif'; x.fillText('✓',cx+18*s,cy-22*s); } }); } };
+  draw(); const hit=e=>{ const r=cv.getBoundingClientRect(), p=e.touches?e.touches[0]:e, px=p.clientX-r.left, py=p.clientY-r.top, w=r.width, h=r.height;
+    if(phase==='micro'){ if(pi>=parts.length)return; const s=Math.min(w,h)/240, cx=w/2, cy=h*0.55, dx=(px-cx)/s, dy=(py-cy)/s; const where=Math.hypot(dx,dy+30)<16?'mouth':dy>12&&dy<72&&Math.abs(dx)<60?'skeleton':Math.abs(dx)<36&&dy>-28&&dy<20?'algae':dy<-25&&Math.hypot(dx,dy+30)<80?'tentacles':null;
+      if(where===parts[pi][0]){ srSfx('ding'); msg.style.color='#7fffa0'; msg.textContent=parts[pi][2]; pi++; if(pi>=parts.length)setTimeout(()=>{ phase='health'; msg.textContent=''; draw(); $('srClGo').style.display=''; },2600); draw(); } else { srSfx('wrong'); msg.style.color='#ffb070'; msg.textContent='Not that part. Look again: '+parts[pi][1].replace('Tap the ','').toLowerCase()+'.'; } return; }
+    const i=Math.floor(px/(w/3))+3*Math.floor(py/(h/3)); if(i<0||i>8)return; if(picked.has(i))picked.delete(i); else picked.add(i); const f=FR[i]; msg.style.color=f[1]?'#7fe3cf':'#ffb070'; msg.textContent=f[1]?'Healthy '+f[0]+' coral: good color, polyps out.':f[3]; draw(); };
+  cv.addEventListener('click',hit); cv.addEventListener('touchstart',e=>{ e.preventDefault(); hit(e); },{passive:false}); tap($('srClX'),closeMenu);
+  tap($('srClGo'),()=>{ const good=FR.every((f,i)=>!!f[1]===picked.has(i)); if(!good){ srSfx('wrong'); msg.style.color='#ffb070'; msg.textContent=FR.some((f,i)=>!f[1]&&picked.has(i))?'One of your picks is sick. Sick coral could spread disease on the reef. Tap it again to put it back.':'You missed a healthy fragment. Take every healthy one!'; return; }
+    closeMenu(); const R=srReefC(); if(!srSiteMake()){ srToastBig('Hmm, the dive team can\'t find a good site. Try again in a moment.'); return; } R.s2='site'; srSave(); srSiteSync(); srNurserySync(); srCareerSync(); srReward(30,60,'Healthy fragments chosen');
+    srSay([['reyes','Six healthy fragments, two of each color. Marcus has taken them out to the damaged site with the dive team. Follow the beacon there by boat or wave runner.'],['reyes','First, dive down and take a 📷 "before" photo of the damaged reef. Scientists always record how a site looked before they restore it, so they can measure the change.']]); }); }
+function srSitePhoto(kind){ const R=srReefC(), url=srSnap(); R.pics[kind]=url||'x'; if(kind==='before')R.beforeCoral=srSiteCoral(); else R.afterCoral=srSiteCoral(); srSave();
+  if(kind==='before'){ R.s2='outplant'; srSave(); srCareerSync(); srSay([['marcus','Got your "before" shot? Great. See the orange-tagged stakes? Swim to each one and attach a fragment. I\'ll hold the cable ties and epoxy. Stakes keep them from washing away.']]); }
+  else { R.s2='done'; R.done.push('restore'); srCareer().side=null; srSave(); srCareerSync(); srCompare(); } }
+function srOutplant(i){ const R=srReefC(), s=R.spots[i], cols=['pink','orange','purple','pink','orange','purple'], k=cols[i]; let y=s[1]; while(y<SR.SEA&&get(s[0],y,s[2])!==ID.water)y++; setBlock(s[0],y,s[2],srCoralId(k)); s[1]=y; s[3]=1; s[4]=k; srSave(); queueSave(); burst(s[0],y+0.5,s[2],new THREE.Color(SR_CORALS.find(c=>c[0]===k)[2]),10); srSfx('ding');
+  const n=R.spots.filter(q=>q[3]).length; if(srK.diver)npcSay(srK.diver,['Nice and tight!','That one\'s secure.','Perfect spot.','Good, keep going!','Almost there!','That\'s all six!'][n-1]);
+  if(n<R.spots.length){ srToastBig('🪸 Fragment attached at stake #'+(i+1)+' ('+n+'/'+R.spots.length+'). Location recorded in your notebook.'); return; }
+  R.s2='monitor'; srSave(); srNurserySync(); srCareerSync(); srReward(40,80,'Fragments outplanted'); srSay([['reyes','All six fragments are on the reef! Now the hard part for scientists: waiting. Corals grow slowly, just a few centimeters a year for many species.'],['reyes','When you\'re back at the station, go to the 🪸 Coral Nursery to skip ahead three months, then return to the site for your "after" photo.']]); }
+function srReefWait(){ if(document.pointerLockElement)document.exitPointerLock(); srFade(true,'🗓️ Three months later...'); setTimeout(()=>{ if(!srK)return; srCareer().clock+=24*91; srSiteGrow(); const R=srReefC(); R.s2='after'; srSave(); srSiteSync(); srCareerSync(); srFade(false);
+    srSay([['marcus','Just got back from a check dive. You have to see the site: the fragments have grown and the fish are back! Go take your "after" photo.']]); },1500); }
+function srCompare(){ if(document.pointerLockElement)document.exitPointerLock(); paused=true; const R=srReefC(), img=u=>u&&u!=='x'?'<img src="'+u+'" style="width:100%;border-radius:8px;display:block">':'<div style="height:90px;background:#123;border-radius:8px"></div>';
+  $('mbox').innerHTML='<h2>📸 Before and After</h2><div style="display:flex;gap:8px"><div style="flex:1"><b>Before</b>'+img(R.pics.before)+'<div style="font-size:12px">Coral blocks at the site: '+(R.beforeCoral||0)+'</div></div><div style="flex:1"><b>After 3 months</b>'+img(R.pics.after)+'<div style="font-size:12px">Coral blocks at the site: '+(R.afterCoral||0)+'</div></div></div>'+
+    '<div class="say" style="margin-top:8px">🐟 Fish schools and 🦔 sea urchins have moved back in. Urchins graze the algae that would smother young coral, so they\'re a sign of a recovering reef.<br>🌊 Healthy reefs break waves before they hit the shore and are home to about a quarter of all ocean species.</div><div class="row"><button class="mbtn" id="srCmpOk">Wonderful!</button></div>';
+  $('modal').style.display='flex'; tap($('srCmpOk'),()=>{ closeMenu(); srCert('coral'); srReward(80,160,'Reef restored'); }); }
+
+// --- the objective while a reef mission is on
+function srReefObjective(){ const C=srCareer(), R=srReefC(); if(C.side==='reef1'){ if(R.s1==='go')return '🪸 Reef survey: samples '+SR_CORALS.map(([c,n])=>n[0]+' '+R.samples[c]+'/2').join(' · ')+' · 📷 animals '+SR_PHOTO.filter(k=>R.pics[k]).length+'/6 (aim the crosshair at coral or an animal)'; if(R.s1==='tanks')return '🪸 Bring the samples to the Coral Nursery by the rehab pools and set up the tanks.'; }
+  if(C.side==='reef2')return {lab:'🔬 Go to the 🪸 Coral Nursery and use the coral lab.',site:'🪸 Go to the damaged reef site (beacon) and take a 📷 "before" photo.',outplant:'🪸 Attach a fragment at each orange stake ('+(R.spots||[]).filter(s=>s[3]).length+'/6).',monitor:'⏩ Back at the 🪸 Coral Nursery, skip ahead 3 months.',after:'📷 Return to the restoration site and take an "after" photo.'}[R.s2]||'';
+  return null; }
+function srReefTarget(){ const C=srCareer(), R=srReefC(); if(C.side==='reef1')return R.s1==='go'?SR.reef:SR_NURSERY; if(C.side==='reef2')return ['lab','monitor'].includes(R.s2)?SR_NURSERY:R.site||null; return null; }
+// --- starting them from Mission Control
+function srReefStart(n){ const C=srCareer(), R=srReefC(); if(['m1_tide','m1_board','m1_nav','m1_obs','m1_vet','m1_rehab','m1_release'].includes(C.step)){ srSay([['reyes','Let\'s finish the manatee rescue first. She needs us!']]); return; }
+  closeMenu(); if(n===1){ C.side='reef1'; if(!R.s1)R.s1='go'; srSave(); srCareerSync();
+    srSay([['reyes','Our reef survey is due. Two jobs. First: collect 2 small samples of each coral color (pink, orange and purple) for our recovery tanks. Thumb-sized clippings only, and only one from each colony.'],['reyes','Second: photograph the animals living on the reef: a parrotfish, a reef fish school, a green sea turtle, the nurse shark, a long-spined sea urchin, and our shy reef octopus. Point your camera at them when they\'re close.'],['reyes','Your snorkel air is limited, so plan your dives. The reef is northeast of the dock, so follow the beacon. Good luck!']]); }
+  else { C.side='reef2'; if(!R.s2)R.s2='lab'; srSave(); srCareerSync();
+    srSay([['reyes','Last week\'s storm broke up a patch of reef. Today we restore it with the fragments you collected.'],['reyes','Start in the 🪸 Coral Nursery: look at a polyp under the microscope, then check which fragments are healthy enough to go back to the reef.']]); } }
+function srReefTick(dt){ const K=srK; if(K.diver){ const d=K.diver; d.ph+=dt; d.g.position.y+=Math.sin(d.ph*1.2)*0.003; d.R.legL.rotation.x=Math.sin(d.ph*3)*0.4; d.R.legR.rotation.x=-Math.sin(d.ph*3)*0.4; if(d.bubT>0){ d.bubT-=dt; if(d.bubT<=0&&d.bub){ d.g.remove(d.bub); d.bub=null; } } if(Math.random()<dt*2)burst(d.g.position.x-0.5,d.g.position.y+0.5,d.g.position.z-0.5,new THREE.Color(0xe8f8ff),1); }
+  if(K.siteLife)srSiteLifeTick(dt); }
+
 // ================= THE NOTEBOOK AND CAREER PAGE =================
 function srOpenBook(tab){ if(document.pointerLockElement)document.exitPointerLock(); paused=true; const C=srCareer(); tab=tab||'career';
-  let h='<h2>📓 '+(C.name?C.name+'\'s ':'')+'Field Notebook</h2><div class="srTabs">'+[['career','🎓 Career'],['species','🐠 Species'],['habitat','🌿 Habitats'],['science','🔬 Science'],['gear','🎒 Gear']].map(([k,n])=>'<button data-t="'+k+'" class="'+(k===tab?'on':'')+'">'+n+'</button>').join('')+'</div>';
+  let h='<h2>📓 '+(C.name?C.name+'\'s ':'')+'Field Notebook</h2><div class="srTabs">'+[['career','🎓 Career'],['species','🐠 Species'],['habitat','🌿 Habitats'],['science','🔬 Science'],['photos','📷 Photos'],['gear','🎒 Gear']].map(([k,n])=>'<button data-t="'+k+'" class="'+(k===tab?'on':'')+'">'+n+'</button>').join('')+'</div>';
   if(tab==='career'){ h+='<div class="say"><b>'+srRank()+'</b> · '+C.xp+' XP · 🔬 '+C.rc+' research credits<br>📋 '+srObjective()+'</div>';
     h+='<h3>Training labs</h3>'+SR_LABS.map(l=>'<div class="item"><div class="ic">'+l[1]+'</div><div class="tx"><b>'+l[2]+'</b></div><div>'+(C.labs[l[0]]?'✅':'⬜')+'</div></div>').join('');
     h+='<h3>Certifications</h3>'+(C.certs.length?C.certs.map(k=>'<div class="srCert"><div style="font-size:28px">'+SR_CERTS[k][0]+'</div><div><b>'+SR_CERTS[k][1]+'</b><div style="font-size:12px;opacity:.85">'+SR_CERTS[k][2]+'</div></div></div>').join(''):'<div class="say">None yet. Finish your training to earn the Marine Scientist License.</div>');
     if(C.gear.includes('tablet'))h+='<div class="row"><button class="mbtn" id="srBkTide">📱 Tide tablet</button></div>'; }
+  else if(tab==='photos'){ const P=srReefC().pics, ks=Object.keys(P).filter(k=>P[k]&&P[k]!=='x'); h+='<div class="say">'+(ks.length?ks.length+' photos from your missions.':'No photos yet. The 🤿 Reef Survey needs some!')+'</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px">'+ks.map(k=>'<div><img src="'+P[k]+'" style="width:100%;border-radius:8px;display:block"><div style="font-size:12px;font-weight:800;margin-top:2px">'+(SR_NOTES[k]?SR_NOTES[k][0]+' '+SR_NOTES[k][1]:k==='before'?'🪸 Restoration site: before':'🪸 Restoration site: after')+'</div></div>').join('')+'</div>'; }
   else if(tab==='gear')h+=(C.license?'<div class="item"><div class="ic">🧥</div><div class="tx"><b>Station uniform</b><div class="fx">'+(C.uniform?'You\'re wearing the station uniform.':'You\'re wearing your own clothes (change them in 🎨 My Character).')+'</div></div><button class="ibtn" id="srUni">'+(C.uniform?'Wear my clothes':'Wear uniform')+'</button></div>':'')+C.gear.map(k=>'<div class="item"><div class="ic">'+SR_GEAR[k][0]+'</div><div class="tx"><b>'+SR_GEAR[k][1]+'</b><div class="fx">'+SR_GEAR[k][2]+'</div></div></div>').join('');
   else { const ks=Object.keys(SR_NOTES).filter(k=>SR_NOTES[k][3]===tab), got=ks.filter(k=>C.notes[k]); h+='<div class="say">'+got.length+' of '+ks.length+' found.'+(tab==='species'?' Get close to animals (or swim near them) to observe them.':tab==='science'?' Complete training labs to add these.':' Explore the reef, the lagoon and the mangroves.')+'</div>';
     for(const k of ks){ const n=SR_NOTES[k]; if(!C.notes[k]){ h+='<div class="srCard srLock"><h4>❓ ???</h4><div class="sci">Not found yet</div></div>'; continue; } h+='<div class="srCard"><h4>'+n[0]+' '+n[1]+'</h4><div class="sci">'+n[2]+'</div><dl>'+Object.entries(n[4]).map(([a,b])=>'<dt>'+a+': </dt><dd>'+b+'</dd>').join('')+'</dl></div>'; } }
@@ -13743,7 +13906,7 @@ function srOpenBook(tab){ if(document.pointerLockElement)document.exitPointerLoc
   $('mbox').querySelectorAll('[data-t]').forEach(b=>onClick(b,()=>srOpenBook(b.dataset.t))); tap($('srBkX'),closeMenu); if($('srUni'))tap($('srUni'),()=>{ C.uniform=!C.uniform; srSave(); dressHero(); srOpenBook('gear'); }); if($('srBkTide'))tap($('srBkTide'),()=>srTidePlanner(false)); }
 
 // ================= EACH FRAME =================
-function srTick(dt){ const K=srK; K.t+=dt; srClockTick(dt); srSeaTick(dt); srCraftsTick(dt); srHelpTick(dt); srHurtTick(dt); srCeremonyTick(dt); srSurveyTick(dt); srDlgTick(dt); srHudTick(); if(K.rescue)K.rescue.tick(dt);
+function srTick(dt){ const K=srK; K.t+=dt; srClockTick(dt); srSeaTick(dt); srCraftsTick(dt); srHelpTick(dt); srHurtTick(dt); srCeremonyTick(dt); srSurveyTick(dt); srReefTick(dt); srDlgTick(dt); srHudTick(); if(K.rescue)K.rescue.tick(dt);
   if(K.globe)K.globe.rotation.y+=dt*0.25; if(K.disc)K.disc.rotation.y+=dt*0.8; if(K.moonArm)K.moonArm.rotation.y+=dt*0.3; if(K.cups)K.cups.rotation.y+=dt*4; if(K.radioL)K.radioL.visible=srCareer().step!=='m1_call'||Math.sin(K.t*8)>0;
   for(const m of K.marks){ m.ph+=dt; m.g.position.y=srWaterTop()-0.3+Math.sin(m.ph*1.3)*0.05; m.lamp.visible=Math.sin(m.ph*3)>0; }
   if(K.beacon.visible){ K.beacon.ring.rotation.z+=dt; const bx=K.beacon.position.x, bz=K.beacon.position.z, gyy=srGy(bx,bz); K.beacon.ring.position.y=Math.max(srWaterTop(),gyy)+0.2; const near=Math.hypot(pl.p[0]-bx,pl.p[2]-bz)<9; K.beacon.children[0].visible=!near; }
@@ -14052,7 +14215,7 @@ function startStation(fresh){ const kit=mode==='survival'?{coins,owned:owned.sli
   mode='survival'; if(fresh||!loadPlace('station')){ newPlace('station',null); yaw=Math.PI/2; pitch=-0.1; }
   coins=kit.coins; owned=kit.owned; weapon=kit.weapon; arrows=cleanArrows(kit.arrows); hp=MAXHP; refreshWeapon(); updateHUD(); if(hadSave||fresh)saveNow(); hadSave=true;
   if(titleOn)hideTitle(); applyMode(); closeMenu(); }
-window.__sr={get K(){return srK;},career:()=>srCareer(),step:s=>srStep(s),labOpen:(k,e)=>srLabOpen(k,e),get L(){return srL;},action:()=>srAction(),startStation,srTideSet,srTideAt,srHours,srDrift,srField,srRho,SR,get dlg(){return srDlg;},dlgNext:()=>srDlgNext(),reset:()=>srReset(),ceremony:()=>srCeremony(),exam:()=>srExamStart(),survey:()=>srSurveyStart(),open:k=>srOpenBook(k),get tileCount(){return tileCount;}};
+window.__sr={get K(){return srK;},career:()=>srCareer(),step:s=>srStep(s),labOpen:(k,e)=>srLabOpen(k,e),get L(){return srL;},action:()=>srAction(),startStation,srTideSet,srTideAt,srHours,srDrift,srField,srRho,SR,get dlg(){return srDlg;},dlgNext:()=>srDlgNext(),reset:()=>srReset(),ceremony:()=>srCeremony(),exam:()=>srExamStart(),survey:()=>srSurveyStart(),open:k=>srOpenBook(k), reef:()=>srReefC(), reefStart:n=>srReefStart(n), get target(){return target;},get tileCount(){return tileCount;}};
 // ================= END OF SEA RESCUE =================
 petsLoad(); fishBagLoad(); hadSave=loadCurrent(); if(!hadSave) startStation();
 $('bCam').textContent=camMode===1?'👁 1st':'👁 3rd'; $('bCam').classList.toggle('on',camMode===3);
