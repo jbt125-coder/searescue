@@ -1850,10 +1850,11 @@ function openMenu(){
   $('mbox').innerHTML=helpHTML()+
     '<div class="row"><button class="mbtn" id="mPlay">Play</button><button class="mbtn gold" id="mSave">💾 Save / Load</button></div>'+
     '<div class="row"><button class="mbtn gray" id="mMobs">Monsters: '+(mobsOn?'ON':'OFF')+'</button><button class="mbtn red" id="mNew">New Game…</button></div>'+
+    (place!=='station'?'<div class="row"><button class="mbtn" id="mStation">🐬 Back to the Research Station</button></div>':'')+
     '<div class="row"><button class="mbtn gray" id="mLook">🎨 My Character</button><button class="mbtn gray" id="mTitle">🏠 Main Menu</button></div>'+
     '<div style="margin-top:8px;font-size:12px;opacity:.7">Your game saves automatically on this device. Use 💾 to keep up to 3 saves, or to save a file you can name and keep anywhere.</div>';
   $('modal').style.display='flex';
-  tap($('mTitle'),toTitle); tap($('mLook'),ccOpen);
+  tap($('mTitle'),toTitle); tap($('mLook'),ccOpen); if($('mStation'))tap($('mStation'),()=>startStation(false));
   tap($('mPlay'),closeMenu); tap($('mSave'),()=>openSaves(mode)); tap($('mNew'),openNewGame);
   tap($('mMobs'),()=>{ mobsOn=!mobsOn; if(!mobsOn) for(const m of mobs.slice())removeMob(m); queueSave(); openMenu(); });
 }
@@ -1967,6 +1968,8 @@ function openNewGame(fromTitle){
     '<div class="item"><div class="ic">🏁</div><div class="tx"><b>Car World</b><div class="fx">'+PLACES.drag.blurb+' Your Survival world stays safe.</div></div><button class="ibtn" data-newcity="drag">Start</button></div>'+
     '<div class="row"><button class="mbtn gold" id="nSave">💾 Save current game first</button><button class="mbtn gray" id="nBack">Back</button></div>';
   $('mbox').innerHTML=h; $('modal').style.display='flex';
+  $('mbox').querySelectorAll('[data-newcity],[data-new]').forEach(b=>{ const k=b.dataset.newcity||b.dataset.new; if(srAllowed(k))return; b.textContent='🔒'+(b.closest('.chips')&&PLACES[k]?' '+PLACES[k].name:''); b.disabled=true; b.style.opacity=0.6; b.closest('.item')&&b.closest('.item').classList.add('srLock'); b.removeAttribute('data-newcity'); b.removeAttribute('data-new'); b.addEventListener('click',e=>{ e.stopPropagation(); srLockedMsg(k); }); });
+  { const n=document.createElement('div'); n.className='say'; n.innerHTML='🏖️ The other worlds are <b>vacations you earn</b> at the Research Station. Finish missions to unlock them (start with the 🤿 Reef Survey → 🏁 Car World). Pick vacations at 📡 Mission Control.'; const first=$('mbox').querySelector('.item'); first&&first.parentNode.insertBefore(n,first.nextSibling); }
   tap($('nStation'),()=>startStation(false)); if($('nCareerReset'))tap($('nCareerReset'),()=>{ if(!confirm('Restart your Sea Rescue career? Your license, notebook and missions will be erased.'))return; srReset(); startStation(true); });
   $('mbox').querySelectorAll('[data-new]').forEach(b=>onClick(b,()=>{
     if(!confirm('Start a new Survival game? The game you are playing now will be replaced.'))return;
@@ -1985,7 +1988,7 @@ function applyMode(){ merchant.g.visible=place==='survival'; flintPlace(); $('co
   viewF=-1; updateViewRange(0); applyPlaceSky(); if(typeof ranchK!=='undefined')dressHero(); if(typeof petsWorldEnter==='function'&&!demo)petsWorldEnter(); }
 function loadKit(){ try{ const k=JSON.parse(localStorage.getItem(KIT_KEY)||'null'); if(k){ const o=cleanOwned(k.owned); return {coins:k.coins|0,owned:o,weapon:o.includes(k.weapon)?k.weapon:'fists',arrows:cleanArrows(k.arrows)}; } }catch(e){}
   return {coins:0,owned:['fists'],weapon:'fists',arrows:cleanArrows()}; }
-function startSurvival(){
+function startSurvival(){ if(!srAllowed('survival')&&hadSave){ srLockedMsg('survival'); return; }
   const kit=mode==='survival'?{coins,owned:owned.slice(),weapon,arrows:{...arrows}}:loadKit();
   clearEntities(); mode='survival'; place='survival'; placed.clear(); setWorldSize(96,48,96); generate((Math.random()*1e9)|0);
   coins=kit.coins; owned=kit.owned; weapon=kit.weapon; arrows=cleanArrows(kit.arrows); arrowSel='normal'; hp=MAXHP; webbed=0; dead=false; burning=0;
@@ -4567,7 +4570,7 @@ function portalCheck(){ if(demo||traveling||dead||drive)return; const x=Math.flo
   for(const dy of [0.3,1.2]){ const y=Math.floor(pl.p[1]+dy); if(get(x,y,z)===ID.pgate){ g=meta[idx(x,y,z)]; break; } }
   if(g<0){ portalArmed=true; portalSafe=[pl.p[0],pl.p[1],pl.p[2]]; return; } // you've stepped out: the next portal you touch takes you
   const id=resolveDest(DESTS[g>>1]); if(portalArmed&&id)travel(id); }
-function travel(dest){ if(dest===place)return; traveling=true; sfx('zap'); warpEl.classList.add('on');
+function travel(dest){ if(dest===place)return; if(!srAllowed(dest)){ portalArmed=false; srLockedMsg(dest); return; } traveling=true; sfx('zap'); warpEl.classList.add('on');
   setTimeout(()=>{ try{ const from=place, kit={coins,owned:owned.slice(),weapon,arrows:{...arrows},hp}, carry=drive?{type:drive.type,dmg:drive.dmg||0}:null; if(drive){ const dv=drive; exitVehicle(true,true); removeVehicle(dv); } // your vehicle comes too
     petsLeaving(); if(portalSafe)pl.p=portalSafe.slice(); yaw+=Math.PI; saveNow(); // step back out of the doorway and turn round, so you come back facing away from it
     place=dest; if(!loadPlace(dest))newPlace(dest,from);
@@ -4596,10 +4599,10 @@ function openCities(){ if(document.pointerLockElement)document.exitPointerLock()
   $('mbox').querySelectorAll('[data-city]').forEach(b=>onClick(b,()=>goCity(b.dataset.city,false)));
   $('mbox').querySelectorAll('[data-cnew]').forEach(b=>onClick(b,()=>{ if(confirm('Build a brand new '+PLACES[b.dataset.cnew].name+'? Everything you built in this one will be gone.'))goCity(b.dataset.cnew,true); }));
   tap($('cBack'),()=>{ if(titleOn)$('modal').style.display='none'; else closeMenu(); }); }
-function goCity(k,fresh){ if(place!==k)petsLeaving(); const kit={coins,owned:owned.slice(),weapon,arrows:{...arrows}}; if(place!==k)saveNow(); if(fresh)try{ localStorage.removeItem(PLACES[k].key); }catch(e){}
-  if(place!==k||fresh){ place=k; if(!loadPlace(k))newPlace(k,'survival'); }
+function goCity(k,fresh){ if(!srAllowed(k)){ srLockedMsg(k); return; } const fromStation=place==='station'; if(place!==k)petsLeaving(); const kit={coins,owned:owned.slice(),weapon,arrows:{...arrows}}; if(place!==k)saveNow(); if(fresh)try{ localStorage.removeItem(PLACES[k].key); }catch(e){}
+  if(place!==k||fresh){ place=k; if(!loadPlace(k))newPlace(k,fromStation||k!=='survival'?'station':'survival'); } // a vacation spot gets a portal home to the station
   coins=kit.coins; owned=kit.owned; weapon=kit.weapon; arrows=cleanArrows(kit.arrows); hp=MAXHP; refreshWeapon(); updateHUD(); saveNow(); hadSave=true;
-  if(titleOn)hideTitle(); applyMode(); closeMenu(); toast(PLACES[k].icon+' Welcome to '+PLACES[k].name+'!'+(k==='station'?'':' A portal back to your Survival world is right behind you.')); }
+  if(titleOn)hideTitle(); applyMode(); closeMenu(); toast(PLACES[k].icon+' Welcome to '+PLACES[k].name+'!'+(k==='station'?'':' 🏖️ Enjoy your vacation! The portal back to the Research Station is right behind you.')); }
 
 // ================= MOUNTAIN RANCH =================
 // A world of tall snowy mountains with a ranch at the bottom: a stable full of horses, a farmhouse, a corral, chickens and pigs,
@@ -13525,7 +13528,7 @@ function srStep(s){ const C=srCareer(); C.step=s; if(s==='m1_rehab'&&C.m1)delete
 function srCareerEvent(k){ const C=srCareer(); if(k==='board'&&C.step==='m1_board')srStep('m1_nav'); if(k==='aground'&&C.step==='m1_nav'){ C.m1.aground=(C.m1.aground||0)+1; srSave(); } }
 
 // ================= THE CAREER IN THE WORLD: THE BEACON, THE INJURED MANATEE, THE REHAB POOL =================
-function srCareerWorld(K){ srHud(true); srCareerSync(); if(srCareer().step==='intro'&&!srCareer().introT){ srCareer().introT=1; setTimeout(()=>{ if(srK&&srCareer().step==='intro'&&!srDlg)srSay([['narr','Welcome to the Marine Research Station! You\'re the newest intern. Walk up to Dr. Reyes (the scientist by the door) and '+(IS_TOUCH?'tap 💬 Talk.':'press E to talk.')]]); },1200); } }
+function srCareerWorld(K){ srHud(true); srCareerSync(); setTimeout(()=>{ if(srK)srVacationNews(); },1800); if(srCareer().step==='intro'&&!srCareer().introT){ srCareer().introT=1; setTimeout(()=>{ if(srK&&srCareer().step==='intro'&&!srDlg)srSay([['narr','Welcome to the Marine Research Station! You\'re the newest intern. Walk up to Dr. Reyes (the scientist by the door) and '+(IS_TOUCH?'tap 💬 Talk.':'press E to talk.')]]); },1200); } }
 function srCareerWorldClear(K){ if(K.hurt){ K.root.remove(K.hurt.o.g); K.hurt=null; } }
 function srCareerSync(){ const K=srK; if(!K)return; const C=srCareer(), st=C.step;
   // the injured manatee waits out in the lagoon from the radio call until the vets take her
@@ -13611,8 +13614,8 @@ function srMissionControl(){ const C=srCareer(); if(C.step==='m1_call')return sr
   const ms=[['🐋','The Injured Manatee','Boat-strike rescue in the seagrass lagoon.',C.m1.done?'✅ Done':C.license?'In progress':'🔒 Needs license'],['🤿','Reef Survey','Collect 2 samples of each coral color and photograph 6 reef animals, then set up the recovery tanks.',!C.license?'🔒 Needs license':srReefC().s1==='done'?'✅ Done':C.side==='reef1'?'In progress':'start1'],
     ['🐬','The Stranded Dolphin','Chapter 2 · coming soon','🔒'],['🦤','The Tangled Pelican','Chapter 2 · coming soon','🔒'],['🐢','Sea Turtle Nesting Night','Chapter 2 · coming soon','🔒'],['🐟','The Fish Hatchery','Chapter 3 · coming soon','🔒'],['🪸','Coral Reef Restoration','Microscope, healthy fragments, outplanting on a damaged reef, and watching it recover.',srReefC().s2==='done'?'✅ Done':srReefC().s1!=='done'?'🔒 After the Reef Survey':C.side==='reef2'?'In progress':'start2']];
   $('mbox').innerHTML='<h2>📡 Mission Control</h2><div class="say">Calls from boaters, beach patrols and fishermen come in here. Licensed scientists respond.</div>'+ms.map((m,i)=>'<div class="item'+(m[3].startsWith('🔒')?' srLock':'')+'"><div class="ic">'+m[0]+'</div><div class="tx"><b>'+m[1]+'</b><div class="fx">'+m[2]+'</div></div>'+(m[3]==='start1'||m[3]==='start2'?'<button class="ibtn" id="srMc_'+m[3]+'">Start</button>':'<div style="font-size:12px;font-weight:800;white-space:nowrap">'+m[3]+'</div>')+'</div>').join('')+
-    '<div class="row"><button class="mbtn" id="srMcOk">Close</button></div>';
-  $('modal').style.display='flex'; tap($('srMcOk'),closeMenu); if($('srMc_start1'))tap($('srMc_start1'),()=>srReefStart(1)); if($('srMc_start2'))tap($('srMc_start2'),()=>srReefStart(2)); }
+    (C.license?srVacationsHTML():'')+'<div class="row"><button class="mbtn" id="srMcOk">Close</button></div>';
+  $('modal').style.display='flex'; tap($('srMcOk'),closeMenu); srVacationsBind(); if($('srMc_start1'))tap($('srMc_start1'),()=>srReefStart(1)); if($('srMc_start2'))tap($('srMc_start2'),()=>srReefStart(2)); }
 function srRadioCall(){ srSfx('radio'); srSay([['radio','"Station, this is Beach Patrol 2. We\'ve got a manatee floating at the surface in the seagrass lagoon, south of the sandbar. She\'s tipped on her side and doesn\'t seem able to dive. Looks like fresh marks on her back."'],
   ['reyes','That sounds like a boat strike. You\'re licensed now, so this one\'s yours. Your job: get there safely, observe from the boat, and report to the vet team. Trained rescuers do the handling.'],
   ['reyes','The lagoon is behind the sandbar. The only way in is the channel, and Tethys can only cross it when the tide is high enough. Check the 📈 Tide Board on the dock and plan your departure.'],
@@ -13839,7 +13842,7 @@ function srTankSetup(){ if(document.pointerLockElement)document.exitPointerLock(
   tap($('srTkGo'),()=>{ const m=$('srTkMsg'), bad=T<24?'Too cold: reef corals grow best around 24–28 °C.':T>29?'Too warm! Water above about 29–30 °C makes corals bleach: they push out their algae.':S<33?'Not salty enough: corals need full-strength seawater, about 35 ppt.':S>37?'Too salty: aim for about 35 ppt, like the open sea.':Li<40?'Too dark! Coral gets most of its food from algae living in it, and the algae need sunlight to photosynthesize.':Li>80?'Too bright: that much light stresses the algae. Aim for bright, shallow-reef light.':null;
     if(bad){ srSfx('wrong'); m.style.color='#ffb070'; m.textContent=bad; return; }
     const R=srReefC(); R.s1='done'; R.done.push('survey'); srCareer().side=null; srSave(); closeMenu(); srNurserySync(); srCareerSync(); srCert('survey'); srReward(40,80,'Samples in the nursery');
-    setTimeout(()=>srSay([['reyes','Perfect conditions: warm, salty, bright, and clean water flowing through. Your fragments will grow here safely.'],['reyes','That opens up our next job: 🪸 Coral Reef Restoration. A storm broke up part of the reef. When you\'re ready, start it from 📡 Mission Control.']]),3600); }); }
+    setTimeout(()=>srSay([['reyes','Perfect conditions: warm, salty, bright, and clean water flowing through. Your fragments will grow here safely.'],['reyes','That opens up our next job: 🪸 Coral Reef Restoration. A storm broke up part of the reef. When you\'re ready, start it from 📡 Mission Control.']],()=>srVacationNews()),3600); }); }
 // --- mission 2: the coral lab (a polyp under the microscope, then pick the healthy fragments)
 function srCoralLab(){ if(document.pointerLockElement)document.exitPointerLock(); paused=true; const parts=[['tentacles','Tap the TENTACLES','✅ Tentacles: they have stinging cells (nematocysts) that catch tiny plankton at night.'],['mouth','Tap the MOUTH','✅ The mouth is in the middle. Food goes in and waste comes out the same opening!'],['algae','Tap the ALGAE (the little brown-green dots)','✅ Zooxanthellae: tiny algae living inside the coral tissue. They photosynthesize and share sugar with the coral. That\'s symbiosis, and it\'s also where corals get their color.'],['skeleton','Tap the SKELETON cup at the bottom','✅ The polyp builds this limestone (calcium carbonate) cup. Millions of them together build a reef!']];
   let pi=0, phase='micro'; const picked=new Set(); const FR=[['pink',1],['orange',1],['purple',0,'bleached','Bleached: completely white. It pushed out its algae in hot water and is starving.'],['pink',1],['orange',0,'band','Black band disease: a dark band is killing tissue as it moves across.'],['purple',1],['orange',1],['purple',1],['pink',0,'algae','Overgrown by seaweed-like algae: it\'s being smothered and shaded.']];
@@ -13880,7 +13883,7 @@ function srReefWait(){ if(document.pointerLockElement)document.exitPointerLock()
 function srCompare(){ if(document.pointerLockElement)document.exitPointerLock(); paused=true; const R=srReefC(), img=u=>u&&u!=='x'?'<img src="'+u+'" style="width:100%;border-radius:8px;display:block">':'<div style="height:90px;background:#123;border-radius:8px"></div>';
   $('mbox').innerHTML='<h2>📸 Before and After</h2><div style="display:flex;gap:8px"><div style="flex:1"><b>Before</b>'+img(R.pics.before)+'<div style="font-size:12px">Coral blocks at the site: '+(R.beforeCoral||0)+'</div></div><div style="flex:1"><b>After 3 months</b>'+img(R.pics.after)+'<div style="font-size:12px">Coral blocks at the site: '+(R.afterCoral||0)+'</div></div></div>'+
     '<div class="say" style="margin-top:8px">🐟 Fish schools and 🦔 sea urchins have moved back in. Urchins graze the algae that would smother young coral, so they\'re a sign of a recovering reef.<br>🌊 Healthy reefs break waves before they hit the shore and are home to about a quarter of all ocean species.</div><div class="row"><button class="mbtn" id="srCmpOk">Wonderful!</button></div>';
-  $('modal').style.display='flex'; tap($('srCmpOk'),()=>{ closeMenu(); srCert('coral'); srReward(80,160,'Reef restored'); }); }
+  $('modal').style.display='flex'; tap($('srCmpOk'),()=>{ closeMenu(); srCert('coral'); srReward(80,160,'Reef restored'); setTimeout(()=>srVacationNews(),4200); }); }
 
 // --- the objective while a reef mission is on
 function srReefObjective(){ const C=srCareer(), R=srReefC(); if(C.side&&!C.labs.coral)return '📖 First, learn about coral: take the coral lesson at the 🪸 Coral Nursery (by the rehab pools).';
@@ -13926,6 +13929,31 @@ function srSnorkelSync(){ const on=curPlace()==='station'&&!!srK&&!!srCareer().w
   mb(g,0.5,0.08,0.5,blk,0,0.2,0); mb(g,0.42,0.2,0.05,blk,0,0.2,-0.255); mb(g,0.36,0.14,0.02,lens,0,0.21,-0.282); mb(g,0.08,0.06,0.04,blk,0,0.11,-0.27); // the mask: a strap, a frame, one wide window, a nose pocket
   mb(g,0.06,0.62,0.06,ye,-0.29,0.42,0.0); mb(g,0.07,0.08,0.07,blk,-0.29,0.75,0.0); mb(g,0.06,0.06,0.22,ye,-0.29,0.1,-0.12); mb(g,0.2,0.06,0.06,blk,-0.19,0.06,-0.25); // the snorkel: a tube up the left side, round to a mouthpiece
   head.add(g); srSnorkelG=g; }
+
+// ================= VACATIONS: THE OTHER WORLDS ARE EARNED =================
+// Everything outside the Research Station starts locked. Finishing missions earns vacations: the Reef Survey earns
+// Car World, then Coral Reef Restoration earns the Mountain Ranch. (The rest will unlock on a schedule decided later.)
+// An earned vacation spot stays open. Come back through the portal home, or ☰ → Back to the Research Station.
+const SR_VACATIONS=[['drag','🏁','Car World','Finish the 🤿 Reef Survey',()=>srReefC().s1==='done'],['ranch','🐴','Mountain Ranch','Finish 🪸 Coral Reef Restoration',()=>srReefC().s2==='done']];
+function srUnlocked(k){ const v=SR_VACATIONS.find(q=>q[0]===k); return !!(v&&v[4]()); }
+// each finished milestone mission earns one vacation; each trip uses one up. Unlocked spots stay unlocked, but you need a
+// vacation left to go, and while you're on one you can come and go from that spot until you're back at the station.
+function srVacEarned(){ return SR_VACATIONS.filter(v=>v[4]()).length; }
+function srVacUsed(){ const V=srCareer().vac||{}; return Object.values(V).reduce((a,b)=>a+(b|0),0); }
+function srVacLeft(){ return Math.max(0,srVacEarned()-srVacUsed()); }
+function srAllowed(k){ k=String(k||'').split('/')[0]; if(k==='station')return true; return srUnlocked(k)&&srCareer().onVac===k; }
+function srLockedMsg(k){ const v=SR_VACATIONS.find(q=>q[0]===String(k).split('/')[0]); srToastBig(v&&srUnlocked(v[0])?'🏖️ '+v[2]+' is unlocked, but you need a vacation to go. '+(srVacLeft()?'Pick it at 📡 Mission Control.':'Finish another mission to earn one!'):v?'🔒 '+v[2]+' is a vacation you earn: '+v[3].replace(/^Finish/,'finish')+' first.':'🔒 That world is locked for now. Keep working at the station: finishing missions earns vacations!',4500); }
+function srVacationGo(k){ const C=srCareer(); if(!srUnlocked(k)||srVacLeft()<1)return srLockedMsg(k); C.vac=C.vac||{}; C.vac[k]=(C.vac[k]||0)+1; C.onVac=k; srSave(); closeMenu(); goCity(k,false); }
+function srVacationsHTML(){ const left=srVacLeft(); return '<h3>🏖️ Vacations</h3><div class="say">Hard work earns time off! Finishing missions earns vacations and unlocks new spots. Each trip uses up one vacation; when you\'re done, take the portal home (or ☰ → Back to the Research Station).<br><b>🎟️ Vacations available: '+left+'</b></div>'+
+  SR_VACATIONS.map(([k,ic,nm,req,ok])=>{ const go=ok()&&left>0; return '<div class="item'+(go?'':' srLock')+'"><div class="ic">'+ic+'</div><div class="tx"><b>'+nm+'</b><div class="fx">'+(!ok()?'🔒 '+req+' to unlock it':go?'Unlocked: pack your bags!':'Unlocked · finish another mission to earn a vacation')+'</div></div>'+(go?'<button class="ibtn" data-vac="'+k+'">Go</button>':'')+'</div>'; }).join('')+
+  '<div class="item srLock"><div class="ic">🌍</div><div class="tx"><b>More vacations</b><div class="fx">🔒 Coming later: keep working!</div></div></div>'; }
+function srVacationsBind(){ $('mbox').querySelectorAll('[data-vac]').forEach(b=>onClick(b,()=>srVacationGo(b.dataset.vac))); }
+// news from Dr. Reyes when you earn one, and when you get back from one
+function srVacationNews(){ const C=srCareer(); C.vacTold=C.vacTold||{}; if(srDlg)return;
+  if(C.onVac){ const v=SR_VACATIONS.find(q=>q[0]===C.onVac), next=SR_VACATIONS.find(q=>!q[4]()); C.onVac=null; srSave();
+    return srSay([['reyes','Welcome back! I hope '+(v?v[2]:'your vacation')+' was fun. Vacation\'s over, though: back to work, scientist!'],['reyes',srVacLeft()?'You still have '+srVacLeft()+' vacation'+(srVacLeft()>1?'s':'')+' saved up at Mission Control.':next?'Finish your next mission to earn another vacation. It also unlocks the '+next[1]+' '+next[2]+'! ('+next[3]+'.)':'Keep up the great work. More vacations are coming!']]); }
+  for(const [k,ic,nm,req,ok] of SR_VACATIONS)if(ok()&&!C.vacTold[k]){ C.vacTold[k]=1; srSave(); srSfx('fanfare'); srBanner('🏖️ Vacation earned!',ic+' '+nm,3600);
+    return setTimeout(()=>srSay([['reyes','You\'ve earned a vacation, and '+ic+' '+nm+' is now unlocked! Go to 📡 Mission Control and pick a spot under 🏖️ Vacations. Have fun, then come back to work and earn the next one!']]),3800); } }
 
 // ================= THE NOTEBOOK AND CAREER PAGE =================
 function srOpenBook(tab){ if(document.pointerLockElement)document.exitPointerLock(); paused=true; const C=srCareer(); tab=tab||'career';
@@ -14308,9 +14336,9 @@ function startStation(fresh){ const kit=mode==='survival'?{coins,owned:owned.sli
   mode='survival'; if(fresh||!loadPlace('station')){ newPlace('station',null); yaw=Math.PI/2; pitch=-0.1; }
   coins=kit.coins; owned=kit.owned; weapon=kit.weapon; arrows=cleanArrows(kit.arrows); hp=MAXHP; refreshWeapon(); updateHUD(); if(hadSave||fresh)saveNow(); hadSave=true;
   if(titleOn)hideTitle(); applyMode(); closeMenu(); }
-window.__sr={get K(){return srK;},career:()=>srCareer(),step:s=>srStep(s),labOpen:(k,e)=>srLabOpen(k,e),get L(){return srL;},action:()=>srAction(),startStation,srTideSet,srTideAt,srHours,srDrift,srField,srRho,SR,get dlg(){return srDlg;},dlgNext:()=>srDlgNext(),reset:()=>srReset(),ceremony:()=>srCeremony(),exam:()=>srExamStart(),survey:()=>srSurveyStart(),open:k=>srOpenBook(k), suitPick:()=>srSuitPick(), reef:()=>srReefC(), reefStart:n=>srReefStart(n), get target(){return target;},get tileCount(){return tileCount;}};
+window.__sr={get K(){return srK;},career:()=>srCareer(),step:s=>srStep(s),labOpen:(k,e)=>srLabOpen(k,e),get L(){return srL;},action:()=>srAction(),startStation,srTideSet,srTideAt,srHours,srDrift,srField,srRho,SR,get dlg(){return srDlg;},dlgNext:()=>srDlgNext(),reset:()=>srReset(),ceremony:()=>srCeremony(),exam:()=>srExamStart(),survey:()=>srSurveyStart(),open:k=>srOpenBook(k), allowed:k=>srAllowed(k), vacGo:k=>srVacationGo(k), mc:()=>srMissionControl(), get place(){return place;}, suitPick:()=>srSuitPick(), reef:()=>srReefC(), reefStart:n=>srReefStart(n), get target(){return target;},get tileCount(){return tileCount;}};
 // ================= END OF SEA RESCUE =================
-petsLoad(); fishBagLoad(); hadSave=loadCurrent(); if(!hadSave) startStation();
+petsLoad(); fishBagLoad(); hadSave=loadCurrent(); if(hadSave&&!srAllowed(place)){ hadSave=true; startStation(false); } if(!hadSave) startStation();
 $('bCam').textContent=camMode===1?'👁 1st':'👁 3rd'; $('bCam').classList.toggle('on',camMode===3);
 $('bFly').classList.toggle('on',fly); document.body.classList.toggle('fly',fly);
 showTitle();
