@@ -1969,7 +1969,7 @@ function openNewGame(fromTitle){
     '<div class="row"><button class="mbtn gold" id="nSave">💾 Save current game first</button><button class="mbtn gray" id="nBack">Back</button></div>';
   $('mbox').innerHTML=h; $('modal').style.display='flex';
   $('mbox').querySelectorAll('[data-newcity],[data-new]').forEach(b=>{ const k=b.dataset.newcity||b.dataset.new; if(srAllowed(k))return; b.textContent='🔒'+(b.closest('.chips')&&PLACES[k]?' '+PLACES[k].name:''); b.disabled=true; b.style.opacity=0.6; b.closest('.item')&&b.closest('.item').classList.add('srLock'); b.removeAttribute('data-newcity'); b.removeAttribute('data-new'); b.addEventListener('click',e=>{ e.stopPropagation(); srLockedMsg(k); }); });
-  { const n=document.createElement('div'); n.className='say'; n.innerHTML='🏖️ The other worlds are <b>vacations you earn</b> at the Research Station. Finish missions to unlock them (start with the 🤿 Reef Survey → 🏁 Car World).'; const first=$('mbox').querySelector('.item'); first&&first.parentNode.insertBefore(n,first.nextSibling); }
+  { const n=document.createElement('div'); n.className='say'; n.innerHTML='🏖️ The other worlds are <b>vacations you earn</b> at the Research Station. Finish missions to unlock them (start with the 🤿 Reef Survey → 🏁 Car World). Pick vacations at 📡 Mission Control.'; const first=$('mbox').querySelector('.item'); first&&first.parentNode.insertBefore(n,first.nextSibling); }
   tap($('nStation'),()=>startStation(false)); if($('nCareerReset'))tap($('nCareerReset'),()=>{ if(!confirm('Restart your Sea Rescue career? Your license, notebook and missions will be erased.'))return; srReset(); startStation(true); });
   $('mbox').querySelectorAll('[data-new]').forEach(b=>onClick(b,()=>{
     if(!confirm('Start a new Survival game? The game you are playing now will be replaced.'))return;
@@ -13935,19 +13935,25 @@ function srSnorkelSync(){ const on=curPlace()==='station'&&!!srK&&!!srCareer().w
 // Car World, then Coral Reef Restoration earns the Mountain Ranch. (The rest will unlock on a schedule decided later.)
 // An earned vacation spot stays open. Come back through the portal home, or ☰ → Back to the Research Station.
 const SR_VACATIONS=[['drag','🏁','Car World','Finish the 🤿 Reef Survey',()=>srReefC().s1==='done'],['ranch','🐴','Mountain Ranch','Finish 🪸 Coral Reef Restoration',()=>srReefC().s2==='done']];
-function srAllowed(k){ k=String(k||'').split('/')[0]; if(k==='station')return true; const v=SR_VACATIONS.find(q=>q[0]===k); return !!(v&&v[4]()); }
-function srLockedMsg(k){ const v=SR_VACATIONS.find(q=>q[0]===String(k).split('/')[0]); srToastBig(v?'🔒 '+v[2]+' is a vacation you earn: '+v[3].replace(/^Finish/,'finish')+' first.':'🔒 That world is locked for now. Keep working at the station: finishing missions earns vacations!',4500); }
-function srVacationGo(k){ const C=srCareer(); if(!srAllowed(k))return srLockedMsg(k); C.vac=C.vac||{}; C.vac[k]=(C.vac[k]||0)+1; C.onVac=k; srSave(); closeMenu(); goCity(k,false); }
-function srVacationsHTML(){ return '<h3>🏖️ Vacations</h3><div class="say">Hard work earns time off! Each finished mission unlocks a vacation spot. When you\'re done, take the portal home (or ☰ → Back to the Research Station).</div>'+
-  SR_VACATIONS.map(([k,ic,nm,req,ok])=>'<div class="item'+(ok()?'':' srLock')+'"><div class="ic">'+ic+'</div><div class="tx"><b>'+nm+'</b><div class="fx">'+(ok()?'Vacation earned!':'🔒 '+req+' to earn it')+'</div></div>'+(ok()?'<button class="ibtn" data-vac="'+k+'">Go</button>':'')+'</div>').join('')+
+function srUnlocked(k){ const v=SR_VACATIONS.find(q=>q[0]===k); return !!(v&&v[4]()); }
+// each finished milestone mission earns one vacation; each trip uses one up. Unlocked spots stay unlocked, but you need a
+// vacation left to go, and while you're on one you can come and go from that spot until you're back at the station.
+function srVacEarned(){ return SR_VACATIONS.filter(v=>v[4]()).length; }
+function srVacUsed(){ const V=srCareer().vac||{}; return Object.values(V).reduce((a,b)=>a+(b|0),0); }
+function srVacLeft(){ return Math.max(0,srVacEarned()-srVacUsed()); }
+function srAllowed(k){ k=String(k||'').split('/')[0]; if(k==='station')return true; return srUnlocked(k)&&srCareer().onVac===k; }
+function srLockedMsg(k){ const v=SR_VACATIONS.find(q=>q[0]===String(k).split('/')[0]); srToastBig(v&&srUnlocked(v[0])?'🏖️ '+v[2]+' is unlocked, but you need a vacation to go. '+(srVacLeft()?'Pick it at 📡 Mission Control.':'Finish another mission to earn one!'):v?'🔒 '+v[2]+' is a vacation you earn: '+v[3].replace(/^Finish/,'finish')+' first.':'🔒 That world is locked for now. Keep working at the station: finishing missions earns vacations!',4500); }
+function srVacationGo(k){ const C=srCareer(); if(!srUnlocked(k)||srVacLeft()<1)return srLockedMsg(k); C.vac=C.vac||{}; C.vac[k]=(C.vac[k]||0)+1; C.onVac=k; srSave(); closeMenu(); goCity(k,false); }
+function srVacationsHTML(){ const left=srVacLeft(); return '<h3>🏖️ Vacations</h3><div class="say">Hard work earns time off! Finishing missions earns vacations and unlocks new spots. Each trip uses up one vacation; when you\'re done, take the portal home (or ☰ → Back to the Research Station).<br><b>🎟️ Vacations available: '+left+'</b></div>'+
+  SR_VACATIONS.map(([k,ic,nm,req,ok])=>{ const go=ok()&&left>0; return '<div class="item'+(go?'':' srLock')+'"><div class="ic">'+ic+'</div><div class="tx"><b>'+nm+'</b><div class="fx">'+(!ok()?'🔒 '+req+' to unlock it':go?'Unlocked: pack your bags!':'Unlocked · finish another mission to earn a vacation')+'</div></div>'+(go?'<button class="ibtn" data-vac="'+k+'">Go</button>':'')+'</div>'; }).join('')+
   '<div class="item srLock"><div class="ic">🌍</div><div class="tx"><b>More vacations</b><div class="fx">🔒 Coming later: keep working!</div></div></div>'; }
 function srVacationsBind(){ $('mbox').querySelectorAll('[data-vac]').forEach(b=>onClick(b,()=>srVacationGo(b.dataset.vac))); }
 // news from Dr. Reyes when you earn one, and when you get back from one
 function srVacationNews(){ const C=srCareer(); C.vacTold=C.vacTold||{}; if(srDlg)return;
   if(C.onVac){ const v=SR_VACATIONS.find(q=>q[0]===C.onVac), next=SR_VACATIONS.find(q=>!q[4]()); C.onVac=null; srSave();
-    return srSay([['reyes','Welcome back! I hope '+(v?v[2]:'your vacation')+' was fun. Vacation\'s over, though: back to work, scientist!'],['reyes',next?'Finish your next mission and you\'ll earn another vacation: the '+next[1]+' '+next[2]+'. ('+next[3]+'.)':'Keep up the great work. More vacations are coming!']]); }
+    return srSay([['reyes','Welcome back! I hope '+(v?v[2]:'your vacation')+' was fun. Vacation\'s over, though: back to work, scientist!'],['reyes',srVacLeft()?'You still have '+srVacLeft()+' vacation'+(srVacLeft()>1?'s':'')+' saved up at Mission Control.':next?'Finish your next mission to earn another vacation. It also unlocks the '+next[1]+' '+next[2]+'! ('+next[3]+'.)':'Keep up the great work. More vacations are coming!']]); }
   for(const [k,ic,nm,req,ok] of SR_VACATIONS)if(ok()&&!C.vacTold[k]){ C.vacTold[k]=1; srSave(); srSfx('fanfare'); srBanner('🏖️ Vacation earned!',ic+' '+nm,3600);
-    return setTimeout(()=>srSay([['reyes','You\'ve earned a vacation! Take a trip to '+ic+' '+nm+'. Go to 📡 Mission Control and pick it under 🏖️ Vacations. Have fun, then come back to work and earn the next one!']]),3800); } }
+    return setTimeout(()=>srSay([['reyes','You\'ve earned a vacation, and '+ic+' '+nm+' is now unlocked! Go to 📡 Mission Control and pick a spot under 🏖️ Vacations. Have fun, then come back to work and earn the next one!']]),3800); } }
 
 // ================= THE NOTEBOOK AND CAREER PAGE =================
 function srOpenBook(tab){ if(document.pointerLockElement)document.exitPointerLock(); paused=true; const C=srCareer(); tab=tab||'career';
