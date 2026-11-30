@@ -4844,7 +4844,7 @@ function onRanch(){ return curPlace()==='ranch'&&!!ranchK; }
 function riding(){ return !!(ranchK&&ranchK.ride); }
 function heroLook(){ if(shortK&&shortK.look)return shortK.look; if(demo&&demo.sc&&demo.sc.act==='ride')return Object.assign({},look,COWBOY); // the demo always rides as a cowboy
   if(demo&&demo.sc&&typeof movieOf==='function'){ const k=movieOf(demo.sc); if(k){ const L=Object.assign({},costumeFor(k).look); if(k==='beowulf'&&wfAgeOld())Object.assign(L,WF_OLD); return L; } } // a movie's hero: the director's costume, or the suggested one
-  if(curPlace()==='station'&&srK&&srCareer().license)return Object.assign({},look,SR_UNIFORM); // the station uniform, once you have your licence
+  if(curPlace()==='station'&&srK&&srCareer().license&&srCareer().uniform)return Object.assign({},look,SR_UNIFORM); // the station uniform, once you have your licence
   if(curPlace()==='ranch'&&ranchK){ const L=Object.assign({},look); for(const [k] of GEAR)if(ranchK.gear[k])L[k]=COWBOY[k]; if(ranchK.gear.neck)L.neckC=COWBOY.neckC;
     if(ranchK.gear.hat)L.hatC=COWBOY.hatC; if(ranchK.gear.top)L.topC=COWBOY.topC; if(ranchK.gear.bottom)L.bottomC=COWBOY.bottomC; if(ranchK.gear.shoes)L.shoeC=COWBOY.shoeC; if(ranchK.gear.beard)L.beard=ranchK.gear.beard; return L; }
   return look; }
@@ -5557,6 +5557,7 @@ function update(dt){
   swingT=Math.max(0,swingT-dt); const sw=swingT>0?Math.sin((1-swingT/0.25)*Math.PI):0;
   if(sw>0) armR.rotation.x=1.4*sw+0.3;
   armR.rotation.z=0; animRig(rig,dt,hs);
+  if(srK&&srK.ride)srRiderPose(); // sitting on the wave runner, or standing at the boat's helm
   head.rotation.x=pitch*0.7; model.visible=camMode===3;
   fpHolder.visible=camMode===1; fpHolder.rotation.x=-sw*1.1; fpHolder.position.y=-0.36+Math.sin(walkPhase)*0.015*amp;
 
@@ -13096,11 +13097,18 @@ function generateStation(s){ seed=s; world=new Uint8Array(N); meta=new Uint8Arra
   // coral on the reef
   { let k=0; for(let t=0;t<9000&&k<260;t++){ const a=r()*Math.PI*2, d=Math.sqrt(r()), x=Math.round(SR.reef[0]+Math.cos(a)*d*32), z=Math.round(SR.reef[1]+Math.sin(a)*d*20); let y=SEA; while(y>1&&get(x,y,z)===ID.water)y--; if(SEA-y<2)continue;
       if(get(x,y+1,z)!==ID.water)continue; P(x,y+1,z,[ID.coral_pink,ID.coral_orange,ID.coral_purple][Math.floor(r()*3)]); if(r()<0.45&&SEA-y>3)P(x,y+2,z,[ID.coral_pink,ID.coral_orange,ID.coral_purple][Math.floor(r()*3)]); k++; } }
-  srTideScan(); }
+  srCarveRoute(); srTideScan(); }
 function srMangrove(P,x,z,r){ let y=SR.SEA; while(y>1&&get(x,y,z)===ID.water)y--; if(SR.SEA-y>3)return; const top=SR.SEA+3+Math.floor(r()*2);
   for(const [a,b] of [[-1,-1],[1,-1],[-1,1],[1,1],[0,-2],[2,0]]){ for(let yy=y+1;yy<=SR.SEA+1;yy++)P(x+a,yy,z+b,ID.log); } // prop roots arching into the water
   for(let yy=SR.SEA+1;yy<=top;yy++)P(x,yy,z,ID.log); for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)for(let c=0;c<=2;c++){ if(Math.abs(a)+Math.abs(b)+c>4||r()<0.15)continue; const X=x+a,Y=top+c-1,Z=z+b; if(inB(X,Y,Z)&&!world[idx(X,Y,Z)])P(X,Y,Z,ID.leaves); } }
-function srTideScan(){ const SEA=SR.SEA, L=[]; for(let z=0;z<D;z++)for(let x=0;x<W;x++){ const i=idx(x,SEA,z); if(world[i]===ID.water&&world[idx(x,SEA+1,z)]===0)L.push(i); } srTideCells=L; }
+// the tide's cells: open sea at y = SR.SEA (wet now, or dry because it's low tide over water or sand that's under mean sea level)
+function srTideScan(){ const SEA=SR.SEA, L=[]; for(let z=0;z<D;z++)for(let x=0;x<W;x++){ const i=idx(x,SEA,z), up=world[idx(x,SEA+1,z)], below=world[idx(x,SEA-1,z)]; if(up!==0)continue; if(world[i]===ID.water||(world[i]===0&&below&&(below===ID.water||below===ID.sand||below===ID.wetsand)&&x>=srCoast(z)-2))L.push(i); } srTideCells=L; }
+// the dredged channel: through the sandbar and on across the flats to the seagrass meadow, deep enough for R/V Tethys,
+// marked with red and green buoys. (Old saved stations get it dug when they load.)
+const SR_ROUTE=[[122.5,152],[122.5,173],[136,186],[149,198]];
+function srCarveRoute(){ let n=0; for(let k=0;k<SR_ROUTE.length-1;k++){ const [ax,az]=SR_ROUTE[k], [bx,bz]=SR_ROUTE[k+1], L=Math.hypot(bx-ax,bz-az); for(let u=0;u<=L;u+=0.5){ const cx=ax+(bx-ax)*u/L, cz=az+(bz-az)*u/L;
+    for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++){ if(Math.hypot(dx,dz)>2.9)continue; const x=Math.round(cx+dx), z=Math.round(cz+dz); if(!inB(x,SR.SEA,z))continue;
+      for(let y=10;y<=SR.SEA-1;y++){ const i=idx(x,y,z), id=world[i]; if(id!==ID.water&&id!==0){ world[i]=ID.water; n++; } } const t=idx(x,SR.SEA,z); if(world[t]!==ID.water&&world[t]!==0){ world[t]=0; n++; } } } } return n; }
 // --- the tide moves the top water layer in or out, a chunk at a time (the dirty queue rebuilds 4 chunks a frame)
 function srTideSet(high){ if(!srTideCells)srTideScan(); const K=srK; if(K&&K.tideHigh===high)return; if(K)K.tideHigh=high;
   for(const i of srTideCells){ const cur=world[i]; if(high&&cur===0)world[i]=ID.water; else if(!high&&cur===ID.water)world[i]=0; }
@@ -13144,7 +13152,7 @@ function srGlobeTex(){ const c=document.createElement('canvas'); c.width=512; c.
 function srBeacon(par,col){ const g=grp(par,0,0,0); const m=new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.6,40,12,1,true),new THREE.MeshBasicMaterial({color:col||0xffd84a,transparent:true,opacity:0.28,depthWrite:false,side:THREE.DoubleSide})); m.position.y=20; g.add(m);
   const r=new THREE.Mesh(new THREE.TorusGeometry(1.4,0.12,6,24),new THREE.MeshBasicMaterial({color:col||0xffd84a})); r.rotation.x=Math.PI/2; r.position.y=0.3; g.add(r); g.ring=r; return g; }
 // --- building it all
-function buildStationLife(){ clearStationLife(); const root=new THREE.Group(); scene.add(root); const K=srK={root,t:0,npcs:[],techs:[],sea:{},tideHigh:null,cam:null,seen:{}};
+function buildStationLife(){ clearStationLife(); if(srCarveRoute()>0){ for(let z=150;z<=205;z+=8)for(let x=114;x<=158;x+=8)markDirty(x,z); } srTideCells=null; srTideScan(); const root=new THREE.Group(); scene.add(root); const K=srK={root,t:0,npcs:[],techs:[],sea:{},tideHigh:null,cam:null,seen:{}};
   srClockInit();
   const S=SR.st, G=SR.G;
   // the lab stations: a globe, a turntable, the Sun-Earth-Moon model, density tanks, the certification desk and mission control
@@ -13176,6 +13184,8 @@ function buildStationLife(){ clearStationLife(); const root=new THREE.Group(); s
   // the research boat
   srCraftsInit(K);
   K.beacon=srBeacon(root); K.beacon.visible=false;
+  K.marks=[]; for(let k=0;k<SR_ROUTE.length-1;k++){ const [ax,az]=SR_ROUTE[k], [bx,bz]=SR_ROUTE[k+1], L=Math.hypot(bx-ax,bz-az), nx=-(bz-az)/L, nz=(bx-ax)/L; for(let u=k?6:2;u<L;u+=7){ const cx=ax+(bx-ax)*u/L, cz=az+(bz-az)*u/L; // red on the right going in from the sea ("red right returning"), green on the left
+      for(const s of [-1,1]){ const g=grp(root,cx+nx*s*3.6,0,cz+nz*s*3.6), red=s>0, c=red?0xd8202a:0x1a9a3a; mcyl(g,0.35,0.45,0.9,mm(c),0,0.3,0,10); const top=new THREE.Mesh(red?new THREE.ConeGeometry(0.32,0.7,10):new THREE.CylinderGeometry(0.3,0.3,0.6,10),mm(c)); top.position.y=1.05; g.add(top); const lamp=msph(g,0.09,new THREE.MeshBasicMaterial({color:red?0xff5050:0x50ff70}),0,1.5,0); K.marks.push({g,lamp,ph:Math.random()*6}); } } }
   srSeaBuild(K); srCareerWorld(K); dressHero(); }
 function clearStationLife(){ const K=srK; if(!K)return; if(K.ride)srHopOff(true); document.body.classList.remove('srboat'); K.cam=null; srCareerWorldClear(K); scene.remove(K.root); K.root.traverse(o=>{ if(o.geometry)o.geometry.dispose(); if(o.material)for(const m of [].concat(o.material))if(m.userData.own||o.isSprite){ if(m.map)m.map.dispose(); m.dispose(); } }); srK=null; srHud(false); scene.fog.near=60; scene.fog.far=150; dressHero(); }
 
@@ -13353,6 +13363,14 @@ function srDeckCollide(y0){ const K=srK; if(!K||K.ride||!K.crafts)return; const 
       if(pl.p[1]<T-0.15&&pl.p[1]+1.7>base){ // walking into its side: push out the shortest way
         const o=[[x0-hw-lx,0],[x1+hw-lx,0],[0,z0-hw-lz],[0,z1+hw-lz]].sort((a,b)=>Math.hypot(...a)-Math.hypot(...b))[0], nlx=lx+o[0], nlz=lz+o[1];
         pl.p[0]=c.x+nlx*cs+nlz*sn; pl.p[2]=c.z-nlx*sn+nlz*cs; } } } }
+// --- how you ride: seated on the wave runner (knees forward, hands on the bars), standing at the helm on the boat;
+// either way you face the way the craft is pointing, whichever way the camera looks
+function srRiderPose(){ const c=srK.ride; if(!c)return; const ry=c.g.rotation, base=c.g.position.y, cs=Math.cos(c.h), sn=Math.sin(c.h), lean=Math.min(1,Math.abs(c.v)/10);
+  model.rotation.set(0,c.h,0);
+  if(c.type==='jet'){ const sx=0, sz=0.5, seatTop=base+0.69; model.position.set(c.x+sx*cs+sz*sn,seatTop-0.74,c.z-sx*sn+sz*cs); model.rotation.set(-lean*0.15,c.h,-c.rud*lean*0.25,'YXZ');
+    legL.rotation.set(1.35,0,-0.28); legR.rotation.set(1.35,0,0.28); armL.rotation.set(1.25+lean*0.1,0,0.12); armR.rotation.set(1.25+lean*0.1,0,-0.12); }
+  else { const [sx,,sz]=c.S.seat; model.position.set(c.x+sx*cs+sz*sn,base+0.77,c.z-sx*sn+sz*cs); legL.rotation.set(0,0,-0.08); legR.rotation.set(0,0,0.08); armL.rotation.set(0.9,0,0.15); armR.rotation.set(0.9,0,-0.15); }
+  fpHolder.visible=false; }
 // --- the helm on screen: a steering wheel, a throttle lever and the gauges
 const srHelmCss=document.createElement('style'); srHelmCss.textContent=`
 #srHelm{left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));display:none;justify-content:space-between;align-items:flex-end;padding:0 calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left));pointer-events:none;z-index:6}
@@ -13486,7 +13504,7 @@ function srObjective(){ const C=srCareer(), m=C.m1||{};
     case 'exam': return 'Take the Marine Scientist exam at the 🎓 Certification Desk.';
     case 'm1_call': return '📻 The radio at Mission Control is buzzing! Answer it.';
     case 'm1_tide': return 'Plan the trip: check the 📈 Tide Board at the dock and pick a safe time to cross the channel.';
-    case 'm1_board': return 'Board R/V Tethys at the end of the dock'+(C.jetOK?' (or take the wave runner).':'.');
+    case 'm1_board': return m.craft==='jet'?'Neap tide: take the 🌊 wave runner at the end of the dock (too shallow for Tethys).':'Board R/V Tethys at the end of the dock'+(C.jetOK?' (or take the wave runner).':'.');
     case 'm1_nav': return 'Take the boat south through the channel to the manatee (follow the yellow beacon). Go slow near her!';
     case 'm1_obs': return 'Stay back and observe: use your 🔭 binoculars on the manatee.';
     case 'm1_vet': return 'Radio the veterinary rescue team with your report.';
@@ -13494,7 +13512,7 @@ function srObjective(){ const C=srCareer(), m=C.m1||{};
     case 'm1_release': return 'She\'s healthy! Talk to Dr. Okafor about the release.';
     case 'free': return 'Mission complete! Explore, dive the reef, or check 📡 Mission Control for new jobs.';
   } return ''; }
-function srObjTarget(){ const C=srCareer(), K=srK; if(!K)return null; switch(C.step){ case 'intro': return [K.reyes.g.position.x,K.reyes.g.position.z]; case 'exam': return SR.st.exam; case 'm1_call': return SR.st.mc; case 'm1_tide': return SR.tideBoard; case 'm1_board': return [K.boat.x,K.boat.z]; case 'm1_nav': case 'm1_obs': case 'm1_vet': return SR.manSite; case 'm1_rehab': case 'm1_release': return SR.vet; } return null; }
+function srObjTarget(){ const C=srCareer(), K=srK; if(!K)return null; switch(C.step){ case 'intro': return [K.reyes.g.position.x,K.reyes.g.position.z]; case 'exam': return SR.st.exam; case 'm1_call': return SR.st.mc; case 'm1_tide': return SR.tideBoard; case 'm1_board': return (C.m1||{}).craft==='jet'?[K.jet.x,K.jet.z]:[K.boat.x,K.boat.z]; case 'm1_nav': case 'm1_obs': case 'm1_vet': return SR.manSite; case 'm1_rehab': case 'm1_release': return SR.vet; } return null; }
 function srObjDist(){ const t=srObjTarget(); return t?Math.hypot(t[0]-pl.p[0],t[1]-pl.p[2]):null; }
 function srStep(s){ const C=srCareer(); C.step=s; if(s==='m1_rehab'&&C.m1)delete C.m1.tideLock; srSave(); srHudDraw(); if(srK){ srK.hudT=0; srCareerSync(); } }
 // one-off events from the world (boarding, running aground...)
@@ -13572,7 +13590,7 @@ function srLicenseCard(){ const C=srCareer(); if(document.pointerLockElement)doc
     '<div style="font-size:14px">This certifies that</div><input id="srName" maxlength="28" placeholder="Type your name" value="'+(C.name||'').replace(/"/g,'')+'" style="font:700 20px Georgia,serif;text-align:center;border:none;border-bottom:2px solid #1f5f8a;background:transparent;width:80%;margin:6px 0;color:#1a2430;-webkit-user-select:text;user-select:text">'+
     '<div style="font-size:14px;line-height:1.4">has demonstrated practical knowledge of <b>ocean currents, the Coriolis effect, tides, and salinity &amp; density</b>, and is licensed to take part in wildlife rescue missions.</div>'+
     '<div style="display:flex;justify-content:space-between;margin-top:10px;font:italic 14px Georgia,serif"><span>Dr. Marina Reyes<br><small>Station Director</small></span><span style="font-size:40px">🏅</span><span>Exam score<br><b>'+(C.exam.score||0)+'/'+(C.exam.total||6)+'</b></span></div></div>'+
-    '<div class="say" style="margin-top:8px">🎁 You get: your <b>uniform</b>, a <b>station ID badge</b>, 🔭 binoculars, a 📷 camera, a 📱 tide tablet, and access to the 📡 rescue mission system.</div>'+
+    '<div class="say" style="margin-top:8px">🎁 You get: a station <b>uniform</b> (put it on any time from 📓 Gear, or keep your own clothes), a <b>station ID badge</b>, 🔭 binoculars, a 📷 camera, a 📱 tide tablet, and access to the 📡 rescue mission system.</div>'+
     '<div class="row"><button class="mbtn" id="srLicOk">Accept my license</button></div>';
   $('modal').style.display='flex'; const inp=$('srName'); inp.addEventListener('keydown',e=>e.stopPropagation()); inp.addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
   tap($('srLicOk'),()=>{ C.name=(inp.value||'').trim().slice(0,28)||'Scientist'; C.license=true; ['badge','binoculars','camera','tablet'].forEach(srGive); srSave(); closeMenu(); srK&&srK.npcs.forEach(n=>{ n.cer=false; n.g.position.set(n.home[0],n.home[1],n.home[2]); n.g.rotation.y=n.home.ry; odRest(n); }); if(srK)srK.cam=null;
@@ -13592,30 +13610,39 @@ function srRadioCall(){ srSfx('radio'); srSay([['radio','"Station, this is Beach
   ['narr','Your map is updated: the yellow beacon marks the manatee. 🔭 Binoculars and 📷 camera are in your kit.']],()=>{ srStep('m1_tide'); srDiscover('manatee'); }); }
 
 // ================= THE TIDE PLANNER (the tide board on the dock) =================
-function srTidePlanner(mission){ if(document.pointerLockElement)document.exitPointerLock(); paused=true; const h0=srHours(), C=srCareer(), lockNow=srTideLock(), replan=mission==='replan'; let pick=null;
-  $('mbox').innerHTML='<h2>📈 Tide Planner</h2>'+(lockNow!==null&&!replan?'<div class="say" style="border:2px solid #ffd84a">🔒 Your planned tide is locked in at <b>+'+lockNow.toFixed(2)+' m</b> for the rescue. Crashed, or need a different time? Choose a new departure and the tide will be locked to that instead.</div>':C.license&&!mission&&!replan?'<div class="say" style="border:2px solid #ffd84a">⏩ Need a different tide? Tap <b>🔄 Choose a new time</b>, pick when to leave, and wait for it.</div>':'')+(replan?'<div class="say" style="border:2px solid #ffd84a">🔄 <b>Choose a new departure time.</b> Your old plan is cancelled once you pick a new one.</div>':'')+'<div class="say">'+srTimeStr(h0)+' · Moon: <b>'+srPhaseName(srMoonAge(h0))+'</b> ('+srMoonAge(h0).toFixed(1)+' days old) · Tide now: <b>'+(lockNow!==null&&!replan?'+'+lockNow.toFixed(2)+' m 🔒':(srTideAt(h0)>=0?'+':'')+srTideAt(h0).toFixed(2)+' m')+'</b></div>'+
+function srTidePlanner(mission){ if(document.pointerLockElement)document.exitPointerLock(); paused=true; const h0=srHours(), C=srCareer(), lockNow=srTideLock(), replan=mission==='replan', HRS=36; let pick=null;
+  // two boats, two drafts: R/V Tethys needs +0.30 m over the channel; the wave runner draws so little it only needs mean sea level (0.00 m)
+  const NB=SR_CRAFT.boat.need, NJ=SR_CRAFT.jet.need, okFor=(t,need)=>{ for(let k=0;k<=4;k++)if(srTideAt(h0+t+k/4)<need)return false; return true; };
+  let boatWin=false; for(let t=0;t<=HRS-1;t+=0.25)if(okFor(t,NB)){ boatWin=true; break; }
+  const neap='<div class="say" style="border:2px solid #ff9a6a">🌓 <b>Neap tides!</b> The Moon is near a quarter, so the Sun and Moon pull at right angles and the high tides stay low. <b>R/V Tethys can\'t get over the channel in the next 36 hours.</b> The 🌊 wave runner draws much less water: it only needs the tide at 0.00 m (the blue dashed line). Captain Leo says you can take it.</div>';
+  $('mbox').innerHTML='<h2>📈 Tide Planner</h2>'+(lockNow!==null&&!replan?'<div class="say" style="border:2px solid #ffd84a">🔒 Your planned tide is locked in at <b>+'+lockNow.toFixed(2)+' m</b> for the rescue. Crashed, or need a different time? Choose a new departure and the tide will be locked to that instead.</div>':C.license&&!mission&&!replan?'<div class="say" style="border:2px solid #ffd84a">⏩ Need a different tide? Tap <b>🔄 Choose a new time</b>, pick when to leave, and wait for it.</div>':'')+(replan?'<div class="say" style="border:2px solid #ffd84a">🔄 <b>Choose a new departure time.</b> Your old plan is cancelled once you pick a new one.</div>':'')+(mission&&!boatWin?neap:'')+'<div class="say">'+srTimeStr(h0)+' · Moon: <b>'+srPhaseName(srMoonAge(h0))+'</b> ('+srMoonAge(h0).toFixed(1)+' days old) · Tide now: <b>'+(lockNow!==null&&!replan?'+'+lockNow.toFixed(2)+' m 🔒':(srTideAt(h0)>=0?'+':'')+srTideAt(h0).toFixed(2)+' m')+'</b></div>'+
     '<canvas id="srTpc" style="width:100%;height:200px;display:block;background:#0d2a44;border-radius:10px;touch-action:none"></canvas>'+
-    '<div style="font-size:13px;margin-top:6px;line-height:1.35">The channel is shallow: <b>R/V Tethys needs the tide at +'+SR_NEED.toFixed(2)+' m or more</b> (the dashed line). The trip through the channel takes about <b>1 hour</b>, so the water must stay high enough the whole time. '+(mission?'<b>Tap the chart to choose a departure time.</b>':'')+'</div>'+
+    '<div style="font-size:13px;margin-top:6px;line-height:1.35">The channel is shallow. <b style="color:#7fffa0">🚤 R/V Tethys needs +'+NB.toFixed(2)+' m</b> (green dashes); the <b style="color:#7fd8ff">🌊 wave runner needs 0.00 m</b> (blue dashes). The crossing takes about <b>1 hour</b>, so the water must stay high enough the whole time. '+(mission?'<b>Tap the chart to choose a departure time.</b>':'')+'</div>'+
     '<div id="srTpMsg" style="min-height:22px;margin-top:6px;font-weight:800"></div><div class="row">'+(mission?'<button class="mbtn" id="srTpGo">⏩ Wait until then</button>':'')+(C.license&&!mission&&!replan?'<button class="mbtn gold" id="srTpNew">🔄 Choose a new time</button>':'')+'<button class="mbtn gray" id="srTpX">Close</button></div>';
-  $('modal').style.display='flex'; const cv=$('srTpc'), HRS=36;
+  $('modal').style.display='flex'; const cv=$('srTpc');
   const draw=()=>{ const r=cv.getBoundingClientRect(), dpr=Math.min(2,devicePixelRatio||1); cv.width=r.width*dpr; cv.height=r.height*dpr; const x=cv.getContext('2d'); x.setTransform(dpr,0,0,dpr,0,0); const w=r.width, h=r.height, X=t=>30+t/HRS*(w-40), Y=v=>h/2-v*(h/2-24)/0.8;
     for(let t=0;t<=HRS;t++){ const hr=(h0+t)%24, night=hr<6||hr>19.5; if(night){ x.fillStyle='rgba(0,0,0,.25)'; x.fillRect(X(t),0,X(t+1)-X(t),h); } }
     x.strokeStyle='rgba(255,255,255,.15)'; x.lineWidth=1; for(let v=-0.8;v<=0.81;v+=0.4){ x.beginPath(); x.moveTo(30,Y(v)); x.lineTo(w-10,Y(v)); x.stroke(); x.fillStyle='#9ab'; x.font='10px sans-serif'; x.fillText((v>0?'+':'')+v.toFixed(1),2,Y(v)+3); }
     for(let t=0;t<=HRS;t+=6){ const hr=Math.floor((h0+t)%24); x.fillStyle='#9ab'; x.fillText(((hr%12)||12)+(hr<12?'am':'pm'),X(t)-8,h-4); }
     if(pick!==null){ x.fillStyle='rgba(255,216,74,.25)'; x.fillRect(X(pick),8,X(pick+1)-X(pick),h-24); }
     x.strokeStyle='#5ab0ff'; x.lineWidth=2.5; x.beginPath(); for(let i=0;i<=HRS*4;i++){ const t=i/4, v=srTideAt(h0+t); if(i)x.lineTo(X(t),Y(v)); else x.moveTo(X(t),Y(v)); } x.stroke();
-    x.setLineDash([6,4]); x.strokeStyle='#7fffa0'; x.beginPath(); x.moveTo(30,Y(SR_NEED)); x.lineTo(w-10,Y(SR_NEED)); x.stroke(); x.setLineDash([]);
+    x.setLineDash([6,4]); x.lineWidth=2; for(const [v,c,lb] of [[NB,'#7fffa0','🚤 Tethys'],[NJ,'#7fd8ff','🌊 wave runner']]){ x.strokeStyle=c; x.beginPath(); x.moveTo(30,Y(v)); x.lineTo(w-10,Y(v)); x.stroke(); x.fillStyle=c; x.font='bold 10px sans-serif'; x.fillText(lb,w-78,Y(v)-4); } x.setLineDash([]);
     x.fillStyle='#ffd84a'; x.beginPath(); x.arc(X(0),Y(srTideAt(h0)),5,0,7); x.fill(); x.fillStyle='#fff'; x.font='bold 11px sans-serif'; x.fillText('now',X(0)-8,Y(srTideAt(h0))-9); };
-  draw(); const ok=t=>{ for(let k=0;k<=4;k++)if(srTideAt(h0+t+k/4)<SR_NEED)return false; return true; };
-  const choose=e=>{ const r=cv.getBoundingClientRect(), p=e.touches?e.touches[0]:e, t=Math.max(0,Math.min(HRS-1,((p.clientX-r.left)-30)/(r.width-40)*HRS)); pick=Math.round(t*4)/4; draw(); const good=ok(pick), m=$('srTpMsg');
-    m.style.color=good?'#7fffa0':'#ffb070'; m.textContent=good?'✅ Leaving at '+srTimeStr(h0+pick).replace(/^Day \d+, /,'')+': the tide stays above +'+SR_NEED.toFixed(2)+' m for the whole crossing.':'❌ At '+srTimeStr(h0+pick).replace(/^Day \d+, /,'')+' the tide would be '+(srTideAt(h0+pick)>=0?'+':'')+srTideAt(h0+pick).toFixed(2)+' m somewhere in the next hour. Too shallow: you\'d run aground!'; };
+  draw(); const hhmm=t=>srTimeStr(h0+t).replace(/^Day \d+, /,''), tv=t=>(srTideAt(h0+t)>=0?'+':'')+srTideAt(h0+t).toFixed(2)+' m';
+  const choose=e=>{ const r=cv.getBoundingClientRect(), p=e.touches?e.touches[0]:e, t=Math.max(0,Math.min(HRS-1,((p.clientX-r.left)-30)/(r.width-40)*HRS)); pick=Math.round(t*4)/4; draw(); const m=$('srTpMsg');
+    if(okFor(pick,NB)){ m.style.color='#7fffa0'; m.textContent='✅ Leaving at '+hhmm(pick)+': the tide stays above +'+NB.toFixed(2)+' m. Both R/V Tethys and the wave runner can cross.'; }
+    else if(okFor(pick,NJ)){ m.style.color='#7fd8ff'; m.textContent='🌊 Leaving at '+hhmm(pick)+': too shallow for Tethys, but the tide stays above 0.00 m. The wave runner can cross!'; }
+    else { m.style.color='#ffb070'; m.textContent='❌ At '+hhmm(pick)+' the tide would be '+tv(pick)+' somewhere in the next hour. Too shallow for both boats: you\'d run aground!'; } };
   if(mission){ cv.addEventListener('click',choose); cv.addEventListener('touchstart',e=>{ e.preventDefault(); choose(e); },{passive:false}); }
   tap($('srTpX'),closeMenu); if($('srTpNew'))tap($('srTpNew'),()=>srTidePlanner('replan'));
-  if(mission)tap($('srTpGo'),()=>{ if(pick===null){ $('srTpMsg').textContent='Tap the chart first to pick a time.'; return; } if(!ok(pick)){ srSfx('wrong'); C.m1.badPlan=(C.m1.badPlan||0)+1; srSave(); $('srTpMsg').textContent='❌ Captain Leo shakes his head: "Not then, we\'d hit the sandbar. Find a time when the curve stays above the dashed line."'; return; }
-    closeMenu(); C.m1.plan=1; C.m1.tideLock=+Math.max(SR_NEED+0.05,srTideAt(h0+pick)).toFixed(2); srSave(); if(pick>0.1){ srFade(true,'⏳ Waiting for the tide...'); setTimeout(()=>{ C.clock+=pick; srSave(); srFade(false); },900); }
-    if(replan&&srTideLock()===null)return srSay([['leo','Here\'s your tide: '+(srTideAt(h0+pick)>=0?'+':'')+srTideAt(h0+pick).toFixed(2)+' m. Plenty of water over the bar. Have a good trip!']]);
-    if(replan){ srSay([['leo','New plan, new tide. 🔒 Locked in at +'+C.m1.tideLock.toFixed(2)+' m. Tethys is ready at the dock'+(C.jetOK?', or take the wave runner':'')+'. Let\'s try that again, nice and easy.']]); return; }
-    srStep('m1_board'); srReward(20,40,'Good tide plan'); srSay([['leo','Good call. 🔒 Your tide is locked in for the whole rescue, so take your time. The tide will carry us over the bar with room to spare. That\'s exactly how real captains plan around shallow channels. She\'s at the end of the dock!']]); }); }
+  if(mission)tap($('srTpGo'),()=>{ if(pick===null){ $('srTpMsg').textContent='Tap the chart first to pick a time.'; return; } const forBoat=okFor(pick,NB), forJet=okFor(pick,NJ);
+    if(!forJet){ srSfx('wrong'); C.m1.badPlan=(C.m1.badPlan||0)+1; srSave(); $('srTpMsg').textContent='❌ Captain Leo shakes his head: "Not then, we\'d hit the sandbar. Find a time when the curve stays above a dashed line."'; return; }
+    closeMenu(); C.m1.plan=1; C.m1.craft=forBoat?'boat':'jet'; if(!forBoat)C.jetOK=1; C.m1.tideLock=+Math.max((forBoat?NB:NJ)+0.05,srTideAt(h0+pick)).toFixed(2); srSave(); srJetShow();
+    if(pick>0.1){ srFade(true,'⏳ Waiting for the tide...'); setTimeout(()=>{ C.clock+=pick; srSave(); srFade(false); },900); }
+    if(replan&&srTideLock()===null)return srSay([['leo','Here\'s your tide: '+tv(pick)+'. '+(forBoat?'Plenty of water over the bar. Have a good trip!':'Enough for the wave runner, not for Tethys.')]]);
+    const jetLine='Neap tide, so not enough water for Tethys. But the wave runner only draws a few centimeters. 🔒 Tide locked at +'+C.m1.tideLock.toFixed(2)+' m. Take the wave runner (end of the dock), and go easy near the manatee!';
+    if(replan){ srSay([['leo',forBoat?'New plan, new tide. 🔒 Locked in at +'+C.m1.tideLock.toFixed(2)+' m. Tethys is ready at the dock'+(C.jetOK?', or take the wave runner':'')+'. Let\'s try that again, nice and easy.':jetLine]]); srHudDraw(); return; }
+    srStep('m1_board'); srReward(20,40,'Good tide plan'); srSay([['leo',forBoat?'Good call. 🔒 Your tide is locked in for the whole rescue, so take your time. The tide will carry us over the bar with room to spare. That\'s exactly how real captains plan around shallow channels. She\'s at the end of the dock!':jetLine]]); }); }
 
 // ================= OBSERVING THE MANATEE =================
 function srObserveOpen(){ const K=srK, b=K.ride||K.boat, d=Math.hypot(b.x-SR.manSite[0],b.z-SR.manSite[1]);
@@ -13709,15 +13736,16 @@ function srOpenBook(tab){ if(document.pointerLockElement)document.exitPointerLoc
     h+='<h3>Training labs</h3>'+SR_LABS.map(l=>'<div class="item"><div class="ic">'+l[1]+'</div><div class="tx"><b>'+l[2]+'</b></div><div>'+(C.labs[l[0]]?'✅':'⬜')+'</div></div>').join('');
     h+='<h3>Certifications</h3>'+(C.certs.length?C.certs.map(k=>'<div class="srCert"><div style="font-size:28px">'+SR_CERTS[k][0]+'</div><div><b>'+SR_CERTS[k][1]+'</b><div style="font-size:12px;opacity:.85">'+SR_CERTS[k][2]+'</div></div></div>').join(''):'<div class="say">None yet. Finish your training to earn the Marine Scientist License.</div>');
     if(C.gear.includes('tablet'))h+='<div class="row"><button class="mbtn" id="srBkTide">📱 Tide tablet</button></div>'; }
-  else if(tab==='gear')h+=C.gear.map(k=>'<div class="item"><div class="ic">'+SR_GEAR[k][0]+'</div><div class="tx"><b>'+SR_GEAR[k][1]+'</b><div class="fx">'+SR_GEAR[k][2]+'</div></div></div>').join('');
+  else if(tab==='gear')h+=(C.license?'<div class="item"><div class="ic">🧥</div><div class="tx"><b>Station uniform</b><div class="fx">'+(C.uniform?'You\'re wearing the station uniform.':'You\'re wearing your own clothes (change them in 🎨 My Character).')+'</div></div><button class="ibtn" id="srUni">'+(C.uniform?'Wear my clothes':'Wear uniform')+'</button></div>':'')+C.gear.map(k=>'<div class="item"><div class="ic">'+SR_GEAR[k][0]+'</div><div class="tx"><b>'+SR_GEAR[k][1]+'</b><div class="fx">'+SR_GEAR[k][2]+'</div></div></div>').join('');
   else { const ks=Object.keys(SR_NOTES).filter(k=>SR_NOTES[k][3]===tab), got=ks.filter(k=>C.notes[k]); h+='<div class="say">'+got.length+' of '+ks.length+' found.'+(tab==='species'?' Get close to animals (or swim near them) to observe them.':tab==='science'?' Complete training labs to add these.':' Explore the reef, the lagoon and the mangroves.')+'</div>';
     for(const k of ks){ const n=SR_NOTES[k]; if(!C.notes[k]){ h+='<div class="srCard srLock"><h4>❓ ???</h4><div class="sci">Not found yet</div></div>'; continue; } h+='<div class="srCard"><h4>'+n[0]+' '+n[1]+'</h4><div class="sci">'+n[2]+'</div><dl>'+Object.entries(n[4]).map(([a,b])=>'<dt>'+a+': </dt><dd>'+b+'</dd>').join('')+'</dl></div>'; } }
   h+='<div class="row"><button class="mbtn" id="srBkX">Close</button></div>'; $('mbox').innerHTML=h; $('modal').style.display='flex';
-  $('mbox').querySelectorAll('[data-t]').forEach(b=>onClick(b,()=>srOpenBook(b.dataset.t))); tap($('srBkX'),closeMenu); if($('srBkTide'))tap($('srBkTide'),()=>srTidePlanner(false)); }
+  $('mbox').querySelectorAll('[data-t]').forEach(b=>onClick(b,()=>srOpenBook(b.dataset.t))); tap($('srBkX'),closeMenu); if($('srUni'))tap($('srUni'),()=>{ C.uniform=!C.uniform; srSave(); dressHero(); srOpenBook('gear'); }); if($('srBkTide'))tap($('srBkTide'),()=>srTidePlanner(false)); }
 
 // ================= EACH FRAME =================
 function srTick(dt){ const K=srK; K.t+=dt; srClockTick(dt); srSeaTick(dt); srCraftsTick(dt); srHelpTick(dt); srHurtTick(dt); srCeremonyTick(dt); srSurveyTick(dt); srDlgTick(dt); srHudTick(); if(K.rescue)K.rescue.tick(dt);
   if(K.globe)K.globe.rotation.y+=dt*0.25; if(K.disc)K.disc.rotation.y+=dt*0.8; if(K.moonArm)K.moonArm.rotation.y+=dt*0.3; if(K.cups)K.cups.rotation.y+=dt*4; if(K.radioL)K.radioL.visible=srCareer().step!=='m1_call'||Math.sin(K.t*8)>0;
+  for(const m of K.marks){ m.ph+=dt; m.g.position.y=srWaterTop()-0.3+Math.sin(m.ph*1.3)*0.05; m.lamp.visible=Math.sin(m.ph*3)>0; }
   if(K.beacon.visible){ K.beacon.ring.rotation.z+=dt; const bx=K.beacon.position.x, bz=K.beacon.position.z, gyy=srGy(bx,bz); K.beacon.ring.position.y=Math.max(srWaterTop(),gyy)+0.2; const near=Math.hypot(pl.p[0]-bx,pl.p[2]-bz)<9; K.beacon.children[0].visible=!near; }
   // the people: techs walk their rounds, everyone turns to look at you when you're near
   for(const a of K.techs){ if(a.cer)continue; const tg=a.path[a.pi]; const dx=tg[0]-a.g.position.x, dz=tg[1]-a.g.position.z, d=Math.hypot(dx,dz); if(a.wait>0){ a.wait-=dt; odWalk(a,dt,false); continue; }
