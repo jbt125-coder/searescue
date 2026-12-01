@@ -24,3 +24,7 @@ Same rules as Blockstar: add new blocks after the last `addBlock` line, and add 
 ## Testing
 
 Three.js loads from cdnjs. Test in Playwright and check `window.__sr`, the test handle.
+
+## Survival World
+
+Coral Reef Restoration unlocks Survival for good (no vacation needed). If the player is defeated there, `C.survLock` records how many missions were done and Survival stays locked until one more is finished (`srSurvLocked`). Survival has its own kit (`searescue_kit_survival`): its coins and weapons never leave it, and Flint's weapons (`SR_SURV_W`) are stripped from the station-side kit. Crossing between the two sides goes through `kitFor(dest)`.
