@@ -5386,7 +5386,7 @@ function updatePlayer(dt){
   else { pl.v[1]-=28*dt; if(pl.onGround)pl.dj=false; if(up&&pl.onGround)pl.v[1]=8.6;
     else if(up&&!pl.upWas&&!pl.onGround&&!pl.dj&&!auto){ pl.dj=true; pl.v[1]=9.2; burst(pl.p[0]-0.5,pl.p[1],pl.p[2]-0.5,new THREE.Color(0xf2f6ff),10); snd(()=>{ tone('sine',520,980,0.12,0.06); noise(2500,0.12,0.05,'highpass'); }); } // double jump: let go and press jump again in mid-air
     if(pl.v[1]<-30)pl.v[1]=-30; }
-  pl.upWas=up;
+  pl.upWas=up; if(srK&&!fly)srLadder(-s*fwd+c*str,up,down);
   const srY0=pl.p[1]; edgeOpen=mode==='survival'; physStep(pl,dt); if(srK)srDeckCollide(srY0);
   if(!fly && pl.wall && pl.onGround && m>0.2){
     const dx=(-s*fwd+c*str), dz=(-c*fwd-s*str), l=Math.hypot(dx,dz)||1;
@@ -13101,7 +13101,7 @@ function generateStation(s){ seed=s; world=new Uint8Array(N); meta=new Uint8Arra
   // the vet clinic
   { const x0=42,x1=60,z0=158,z1=168; for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++)for(let y=G;y<=G+4;y++){ const edge=x===x0||x===x1||z===z0||z===z1; if(!edge)continue; P(x,y,z,y>=G+1&&y<=G+2&&(x+z)%4===0?ID.glass:ID.concrete); } F(x0,G+5,z0,x1,G+5,z1,ID.roof); F(49,G,z0,50,G+2,z0,0); F(x0+1,G-1,z0+1,x1-1,G-1,z1-1,ID.quartz); }
   // the observation tower and helipad
-  { const [tx,tz]=SR.tower; F(tx-1,G,tz-1,tx+1,G+14,tz+1,ID.steel); F(tx-3,G+15,tz-3,tx+3,G+15,tz+3,ID.planks); for(let a=-3;a<=3;a++)for(const b of[-3,3]){ P(tx+a,G+16,tz+b,ID.glass); P(tx+b,G+16,tz+a,ID.glass); } F(tx-3,G+19,tz-3,tx+3,G+19,tz+3,ID.roof); for(const [a,b] of [[-3,-3],[3,-3],[-3,3],[3,3]])F(tx+a,G+16,tz+b,tx+a,G+18,tz+b,ID.steel); }
+  { const [tx,tz]=SR.tower; F(tx-1,SR.SEA-3,tz-1,tx+1,G+14,tz+1,ID.steel); F(tx-3,G+15,tz-3,tx+3,G+15,tz+3,ID.planks); P(tx+2,G+15,tz,0); /* the legs go down into the sand; a hatch in the deck over the ladder */ for(let a=-3;a<=3;a++)for(const b of[-3,3]){ P(tx+a,G+16,tz+b,ID.glass); P(tx+b,G+16,tz+a,ID.glass); } F(tx-3,G+20,tz-3,tx+3,G+20,tz+3,ID.roof); for(const [a,b] of [[-3,-3],[3,-3],[-3,3],[3,3]])F(tx+a,G+16,tz+b,tx+a,G+19,tz+b,ID.steel); }
   { const [x0,x1,z0,z1]=SR.heli; F(x0,G-1,z0,x1,G-1,z1,ID.concrete); const cx=(x0+x1)>>1, cz=(z0+z1)>>1; for(let d=-3;d<=3;d++){ P(cx-2,G-1,cz+d,ID.gold); P(cx+2,G-1,cz+d,ID.gold); } for(let d=-2;d<=2;d++)P(cx+d,G-1,cz,ID.gold); }
   // the dock: planks out over the water on log pilings, with a T at the end
   { const K=SR.dock, [hx0,hx1,hz0,hz1]=K.head; F(K.x0,13,K.z0,K.x1,13,K.z1,ID.planks); F(hx0,13,hz0,hx1,13,hz1,ID.planks);
@@ -13125,6 +13125,12 @@ function srTideScan(){ const SEA=SR.SEA, L=[]; for(let z=0;z<D;z++)for(let x=0;x
 // the dredged channel: through the sandbar and on across the flats to the seagrass meadow, deep enough for R/V Tethys,
 // marked with red and green buoys. (Old saved stations get it dug when they load.)
 const SR_ROUTE=[[122.5,152],[122.5,173],[136,186],[149,198]];
+// saved stations from before the ladder: legs down to the sand, a hatch for the ladder, and a roof one block higher
+function srTowerFix(){ const [tx,tz]=SR.tower, G=SR.G; let n=0; const put=(x,y,z,id)=>{ const i=idx(x,y,z); if(world[i]!==id){ world[i]=id; n++; } };
+  if(world[idx(tx,G+20,tz)]===ID.roof)return 0;
+  for(let x=tx-1;x<=tx+1;x++)for(let z=tz-1;z<=tz+1;z++)for(let y=SR.SEA-3;y<G;y++)put(x,y,z,ID.steel);
+  put(tx+2,G+15,tz,0); for(let x=tx-3;x<=tx+3;x++)for(let z=tz-3;z<=tz+3;z++){ put(x,G+19,z,0); put(x,G+20,z,ID.roof); }
+  for(const [a,b] of [[-3,-3],[3,-3],[-3,3],[3,3]])put(tx+a,G+19,tz+b,ID.steel); return n; }
 function srCarveRoute(){ let n=0; for(let k=0;k<SR_ROUTE.length-1;k++){ const [ax,az]=SR_ROUTE[k], [bx,bz]=SR_ROUTE[k+1], L=Math.hypot(bx-ax,bz-az); for(let u=0;u<=L;u+=0.5){ const cx=ax+(bx-ax)*u/L, cz=az+(bz-az)*u/L;
     for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++){ if(Math.hypot(dx,dz)>2.9)continue; const x=Math.round(cx+dx), z=Math.round(cz+dz); if(!inB(x,SR.SEA,z))continue;
       for(let y=10;y<=SR.SEA-1;y++){ const i=idx(x,y,z), id=world[i]; if(id!==ID.water&&id!==0){ world[i]=ID.water; n++; } } const t=idx(x,SR.SEA,z); if(world[t]!==ID.water&&world[t]!==0){ world[t]=0; n++; } } } } return n; }
@@ -13171,7 +13177,7 @@ function srGlobeTex(){ const c=document.createElement('canvas'); c.width=512; c.
 function srBeacon(par,col){ const g=grp(par,0,0,0); const m=new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.6,40,12,1,true),new THREE.MeshBasicMaterial({color:col||0xffd84a,transparent:true,opacity:0.28,depthWrite:false,side:THREE.DoubleSide})); m.position.y=20; g.add(m);
   const r=new THREE.Mesh(new THREE.TorusGeometry(1.4,0.12,6,24),new THREE.MeshBasicMaterial({color:col||0xffd84a})); r.rotation.x=Math.PI/2; r.position.y=0.3; g.add(r); g.ring=r; return g; }
 // --- building it all
-function buildStationLife(){ clearStationLife(); if(srCarveRoute()>0){ for(let z=150;z<=205;z+=8)for(let x=114;x<=158;x+=8)markDirty(x,z); } srTideCells=null; srTideScan(); const root=new THREE.Group(); scene.add(root); const K=srK={root,t:0,npcs:[],techs:[],sea:{},tideHigh:null,cam:null,seen:{}};
+function buildStationLife(){ clearStationLife(); if(srCarveRoute()>0){ for(let z=150;z<=205;z+=8)for(let x=114;x<=158;x+=8)markDirty(x,z); } if(srTowerFix())for(const a of [-3,3])for(const b of [-3,3])markDirty(SR.tower[0]+a,SR.tower[1]+b); srTideCells=null; srTideScan(); const root=new THREE.Group(); scene.add(root); const K=srK={root,t:0,npcs:[],techs:[],sea:{},tideHigh:null,cam:null,seen:{}};
   srClockInit();
   const S=SR.st, G=SR.G;
   // the lab stations: a globe, a turntable, the Sun-Earth-Moon model, density tanks, the certification desk and mission control
@@ -13188,7 +13194,12 @@ function buildStationLife(){ clearStationLife(); if(srCarveRoute()>0){ for(let z
   const sign=(t,x,z,c)=>{ const s=labelSprite(t); s.position.set(x,G+3.6,z); s.scale.multiplyScalar(1.1); root.add(s); };
   sign('🌊 Ocean Currents',S.curr[0],S.curr[1]); sign('🌀 Coriolis Effect',S.cor[0],S.cor[1]); sign('🌙 Tides',S.tide[0],S.tide[1]); sign('🧪 Salinity & Density',S.dens[0],S.dens[1]); sign('🎓 Certification',S.exam[0],S.exam[1]); sign('📡 Mission Control',S.mc[0],S.mc[1]);
   wallSign(root,['MARINE RESEARCH STATION'],12,1.4,(SR.lab.x0+SR.lab.x1)/2,G+4.3,SR.lab.z0+0.55,0,{bg:'#1f5f8a',fg:'#fff'});
-  { const v=labelSprite('🩺 Vet Clinic'); v.position.set(51,G+6.5,158); root.add(v); const t=labelSprite('🔭 Observation Tower'); t.position.set(SR.tower[0],G+21,SR.tower[1]); root.add(t); }
+  { const v=labelSprite('🩺 Vet Clinic'); v.position.set(51,G+6.5,158); root.add(v); const t=labelSprite('🔭 Observation Tower'); t.position.set(SR.tower[0],G+22,SR.tower[1]); root.add(t);
+    // the ladder up the east side of the tower, from the sand to the hatch in the deck
+    const [tx,tz]=SR.tower, lad=new THREE.Group(), y0=srGy(tx+2.5,tz+0.5)-0.1, hgt=G+16-y0, lm=new THREE.MeshLambertMaterial({color:0xc8ccd0});
+    for(const dz of [0.12,0.88]){ const r=new THREE.Mesh(new THREE.BoxGeometry(0.08,hgt,0.08),lm); r.position.set(0,hgt/2,dz); lad.add(r); }
+    for(let y=0.3;y<hgt;y+=0.35){ const r=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.06,0.8),lm); r.position.set(0,y,0.5); lad.add(r); }
+    lad.position.set(tx+2.06,y0,tz); root.add(lad); }
   // the weather station: spinning wind cups and a vane
   { const [x,z]=SR.wx, g=grp(root,x,G,z); mcyl(g,0.06,0.08,4,mm(0xd8dce0),0,2,0); K.cups=grp(g,0,4.1,0); for(let i=0;i<3;i++){ const a=i/3*Math.PI*2; mb(K.cups,0.6,0.03,0.03,mm(0xd8dce0),Math.cos(a)*0.3,0,Math.sin(a)*0.3).rotation.y=-a; msph(K.cups,0.09,mm(0xe83a3a),Math.cos(a)*0.6,0,Math.sin(a)*0.6); }
     mb(g,0.5,0.4,0.3,mm(0xf4f4f4),0,1.2,0); const l=labelSprite('☁️ Weather Station'); l.position.set(0,5,0); g.add(l); }
@@ -13374,6 +13385,9 @@ function srHelpDone(){ const K=srK, H=K.help; if(!H)return; if(H.rider.g.parent)
 // --- the boats are solid when you're not at the helm: land on the deck, walk about, stand on the cabin roof, bump your head
 // underneath. Each part is a box in the boat's own frame: [x0,x1, z0,z1, top]; the hull's bottom is at 0.
 const SR_DECKS={boat:[[-1.15,1.15,-3.25,3.2,0.77],[-0.8,0.8,-0.4,1.2,2.16]],jet:[[-0.48,0.48,-1.45,1.3,0.47],[-0.21,0.21,-0.1,0.9,0.69]]};
+// the observation tower ladder: push toward the tower (or jump) to climb, hold down to slide, let go to climb down slowly
+function srLadder(dx,up,down){ if(!onStation())return; const [tx,tz]=SR.tower, p=pl.p; if(p[0]<tx+2||p[0]>tx+2.9||p[2]<tz+0.05||p[2]>tz+0.95||p[1]>SR.G+16.3||p[1]<SR.SEA-1)return;
+  pl.v[1]=down?-4:(dx<-0.2||up)?3.4:-1.6; pl.dj=false; p[2]+=(tz+0.5-p[2])*0.25; if(p[1]<SR.G+15.2)p[0]+=(tx+2.35-p[0])*0.25; } // centred on the rungs, so you fit up through the hatch
 function srDeckCollide(y0){ const K=srK; if(!K||K.ride||!K.crafts)return; const hw=0.3;
   for(const c of K.crafts){ if(!c.g.visible)continue; const base=srWaterTop()-0.35+Math.sin(c.ph*1.4)*0.06, dx=pl.p[0]-c.x, dz=pl.p[2]-c.z, cs=Math.cos(c.h), sn=Math.sin(c.h), lx=dx*cs-dz*sn, lz=dx*sn+dz*cs; // into the boat's frame
     if(Math.abs(lx)>3||Math.abs(lz)>4)continue;
