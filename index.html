@@ -858,7 +858,14 @@ let saveTimer=null;
 const KIT_KEY='searescue_kit'; // survival coins + weapons carry over between survival worlds
 function snapshot(){ return {v:3,mode,place,cityVer:CITY_VER,intVer:INT_VER,dims:[W,H,D],seed,w:rleEncode(world),m:rleEncode(meta),p:[pl.p[0],pl.p[1],pl.p[2],yaw,pitch],sel,fly,cam:camMode,hp,coins,owned,weapon,mobsOn,arrows,arrowSel,
   apples:appleTrees.map(t=>({x:t.x,ty:t.ty,z:t.z,c:t.cand,g:Math.round(t.grow),s:t.slots.map(sl=>[sl.c,sl.st,Math.round(sl.t)])})),ranch:place==='ranch'&&ranchK?ranchSave():undefined,drag:place==='drag'&&dragK?dragSave():undefined,mansion:place==='mansion'&&mansionK?mansionSave():undefined,weed:weedSaveList(),fish:fishes.length?fishSaveList():undefined}; }
-function saveNow(){ if(demo)return; try{ localStorage.setItem(PLACES[place].key,JSON.stringify(snapshot())); localStorage.setItem(PLACE_KEY,place); localStorage.setItem(KIT_KEY,JSON.stringify({coins,owned,weapon,arrows})); }catch(e){} }
+function saveNow(){ if(demo)return; try{ localStorage.setItem(PLACES[place].key,JSON.stringify(snapshot())); localStorage.setItem(PLACE_KEY,place); localStorage.setItem(kitKeyFor(place),JSON.stringify({coins,owned,weapon,arrows})); }catch(e){} }
+// Sea Rescue: Survival keeps its own coins and weapons. They never leave the Survival world, and the station gear never goes in.
+const KIT_SURV='searescue_kit_survival', SR_SURV_W=['boomerang','obsidian','granite','bow','quartz','diamond'];
+function kitKeyFor(p){ return p==='survival'?KIT_SURV:KIT_KEY; }
+function kitSide(p){ return p==='survival'?'survival':'station'; }
+function kitNow(){ return {coins,owned:owned.slice(),weapon,arrows:{...arrows}}; }
+function kitStrip(k){ k.owned=k.owned.filter(w=>!SR_SURV_W.includes(w)); if(!k.owned.includes(k.weapon))k.weapon='fists'; return k; } // Survival weapons stay in Survival
+function kitFor(dest){ return kitSide(dest)===kitSide(place)?kitNow():loadKit(dest); }
 function queueSave(){ clearTimeout(saveTimer); saveTimer=setTimeout(saveNow,1000); }
 function validSave(s){ return !!s&&(!s.mode||s.mode==='survival')&&(s.v===2||s.v===3)&&Array.isArray(s.w)&&Array.isArray(s.m)&&Array.isArray(s.p); }
 function cleanArrows(a){ const o={explode:0,fire:0,split:0,seek:0}; if(a&&typeof a==='object') for(const k of ARROW_KEYS)o[k]=Math.max(0,a[k]|0); return o; }
@@ -1651,13 +1658,14 @@ function hurtPlayer(n,kx,kz,src){
 function die(src){
   dead=true; paused=true; hp=0; updateHUD(); const lost=Math.floor(coins/2); coins-=lost; updateHUD(); burning=0;
   if(document.pointerLockElement)document.exitPointerLock();
-  $('mbox').innerHTML='<h2>💀 You were defeated!</h2>'+src+' got you.'+(lost?'<br>You dropped <b>'+lost+'</b> coins.':'')+
-    '<div class="row"><button class="mbtn" id="mResp">Respawn</button></div>';
+  const out=place==='survival'&&typeof srSurvDied==='function'&&srSurvDied(); // Sea Rescue: defeated in Survival sends you home, locked out
+  $('mbox').innerHTML='<h2>💀 You were defeated!</h2>'+src+' got you.'+(lost?'<br>You dropped <b>'+lost+'</b> coins.':'')+(out?'<div class="say" style="margin-top:8px">🔒 Survival World is locked until you finish your next mission. Your weapons stay here in Survival until you come back.</div>':'')+
+    '<div class="row"><button class="mbtn" id="mResp">'+(out?'🐬 Back to the Research Station':'Respawn')+'</button></div>';
   $('modal').style.display='flex';
   tap($('mResp'),()=>{ dead=false; hp=MAXHP; clearWeb(false);
     pl.p=[CX+0.5,SPAWN_H+0.01,CZ+2.5]; pl.v=[0,0,0]; pl.kb=[0,0,0]; yaw=0; pitch=-0.2; unstick(pl);
     for(const m of mobs.slice()) if(m.home===undefined&&Math.hypot(m.p[0]-pl.p[0],m.p[2]-pl.p[2])<14) removeMob(m);
-    updateHUD(); closeMenu(); queueSave(); });
+    updateHUD(); closeMenu(); queueSave(); if(out)startStation(false); });
 }
 
 // ================= INPUT =================
@@ -1953,7 +1961,7 @@ function openNewGame(fromTitle){
   let h='<h2>🎮 New Game</h2><div class="say">A new game replaces the one you are playing now. <b>Save it first</b> if you want to come back to it.</div>'+
     '<div class="item" style="border:2px solid #7fe3cf"><div class="ic">🐬</div><div class="tx"><b>Sea Rescue Career</b><div class="fx">Become a marine biologist: train in the labs, earn your Marine Scientist License, drive the research boat and rescue wildlife. '+(srCareer().step!=='intro'?'Your career progress is kept.':'')+'</div></div><button class="ibtn" id="nStation">'+(PLACES.station&&citySaved2('station')?'Go':'Start')+'</button></div>'+
     (srCareer().step!=='intro'?'<div class="row"><button class="mbtn gray" id="nCareerReset" style="font-size:13px">↺ Restart my career from the beginning</button></div>':'')+
-    '<div class="item"><div class="ic">🌍</div><div class="tx"><b>Survival</b><div class="fx">Build with real rocks, fight monsters for coins and shop at Flint\'s. Your coins and weapons carry over.</div></div><button class="ibtn" data-new="survival">Start</button></div>'+
+    '<div class="item"><div class="ic">🌍</div><div class="tx"><b>Survival</b><div class="fx">Build with real rocks, fight monsters for coins and shop at Flint\'s. Your Survival coins and weapons stay in Survival. Unlocks for good after 🪸 Coral Reef Restoration.</div></div><button class="ibtn" data-new="survival">Start</button></div>'+
     '<div class="item" style="display:block"><div style="display:flex;gap:12px;align-items:center"><div class="ic">🏙️</div><div class="tx"><b>City</b><div class="fx">Start in a brand-new city: walk the streets, open the garage and drive, and go inside the school, the club and more. Pick a city:</div></div></div>'+
     '<div class="chips" style="margin-top:8px">'+CITY_PLACES.map(k=>'<button class="ibtn" data-newcity="'+k+'">'+PLACES[k].icon+' '+PLACES[k].name+'</button>').join('')+'</div></div>'+
     '<div class="item"><div class="ic">🐴</div><div class="tx"><b>Mountain Ranch</b><div class="fx">'+PLACES.ranch.blurb+' Saddle up a horse in the stable and ride. Your Survival world stays safe.</div></div><button class="ibtn" data-newcity="ranch">Start</button></div>'+
@@ -1986,10 +1994,12 @@ function clearEntities(){ if(titleOn)hideTitle(); clearRanchLife(); clearDragLif
 function applyMode(){ if(typeof srHotbarSync==='function')srHotbarSync(); merchant.g.visible=place==='survival'; flintPlace(); $('coins').style.display=''; scene.background.setHex(SKY); scene.fog.color.setHex(SKY); for(const c of clouds)c.visible=true;
   lastOffer=Math.floor(coins/5); lastCoins=-1; updateHUD(); refreshArrowBtn();
   viewF=-1; updateViewRange(0); applyPlaceSky(); if(typeof ranchK!=='undefined')dressHero(); if(typeof petsWorldEnter==='function'&&!demo)petsWorldEnter(); }
-function loadKit(){ try{ const k=JSON.parse(localStorage.getItem(KIT_KEY)||'null'); if(k){ const o=cleanOwned(k.owned); return {coins:k.coins|0,owned:o,weapon:o.includes(k.weapon)?k.weapon:'fists',arrows:cleanArrows(k.arrows)}; } }catch(e){}
-  return {coins:0,owned:['fists'],weapon:'fists',arrows:cleanArrows()}; }
+function loadKit(p){ const surv=kitSide(p)==='survival'; let k=null; try{ k=JSON.parse(localStorage.getItem(kitKeyFor(p))||'null');
+    if(!k&&surv){ const w=JSON.parse(localStorage.getItem(PLACES.survival.key)||'null'); k=w&&w.owned?w:JSON.parse(localStorage.getItem(KIT_KEY)||'null'); } }catch(e){} // first time: the Survival world's own save (or the old shared kit) becomes the Survival kit
+  let r={coins:0,owned:['fists'],weapon:'fists',arrows:cleanArrows()}; if(k){ const o=cleanOwned(k.owned); r={coins:k.coins|0,owned:o,weapon:o.includes(k.weapon)?k.weapon:'fists',arrows:cleanArrows(k.arrows)}; }
+  return surv?r:kitStrip(r); }
 function startSurvival(){ if(!srAllowed('survival')&&hadSave){ srLockedMsg('survival'); return; }
-  const kit=mode==='survival'?{coins,owned:owned.slice(),weapon,arrows:{...arrows}}:loadKit();
+  const kit=hadSave?kitFor('survival'):loadKit('survival'); if(hadSave&&place!=='survival'){ petsLeaving(); saveNow(); }
   clearEntities(); mode='survival'; place='survival'; placed.clear(); setWorldSize(96,48,96); generate((Math.random()*1e9)|0);
   coins=kit.coins; owned=kit.owned; weapon=kit.weapon; arrows=cleanArrows(kit.arrows); arrowSel='normal'; hp=MAXHP; webbed=0; dead=false; burning=0;
   pl.p=[CX+0.5,SPAWN_H,CZ+2.5]; pl.v=[0,0,0]; pl.kb=[0,0,0]; yaw=0; pitch=-0.2; setFly(false,false); unstick(pl);
@@ -4572,7 +4582,7 @@ function portalCheck(){ if(demo||traveling||dead||drive)return; const x=Math.flo
   if(g<0){ portalArmed=true; portalSafe=[pl.p[0],pl.p[1],pl.p[2]]; return; } // you've stepped out: the next portal you touch takes you
   const id=resolveDest(DESTS[g>>1]); if(portalArmed&&id)travel(id); }
 function travel(dest){ if(dest===place)return; if(!srAllowed(dest)){ portalArmed=false; srLockedMsg(dest); return; } traveling=true; sfx('zap'); warpEl.classList.add('on');
-  setTimeout(()=>{ try{ const from=place, kit={coins,owned:owned.slice(),weapon,arrows:{...arrows},hp}, carry=drive?{type:drive.type,dmg:drive.dmg||0}:null; if(drive){ const dv=drive; exitVehicle(true,true); removeVehicle(dv); } // your vehicle comes too
+  setTimeout(()=>{ try{ const from=place, kit={...kitFor(dest),hp:kitSide(dest)===kitSide(place)?hp:MAXHP}, carry=drive?{type:drive.type,dmg:drive.dmg||0}:null; if(drive){ const dv=drive; exitVehicle(true,true); removeVehicle(dv); } // your vehicle comes too
     petsLeaving(); if(portalSafe)pl.p=portalSafe.slice(); yaw+=Math.PI; saveNow(); // step back out of the doorway and turn round, so you come back facing away from it
     place=dest; if(!loadPlace(dest))newPlace(dest,from);
     if(carry){ const f=vFwd(yaw), V=VEH[carry.type], v=makeVehicle(carry.type,pl.p[0]+f[0]*(V.len/2-0.8),pl.p[1],pl.p[2]+f[1]*(V.len/2-0.8),yaw); v.dmg=carry.dmg; vehList().push(v); enterVehicle(v,true); if(v.type==='mower'&&mansionK&&mansionK.mower&&mansionK.mower!==v){ removeVehicle(mansionK.mower); mansionK.mower=v; } }
@@ -4600,7 +4610,7 @@ function openCities(){ if(document.pointerLockElement)document.exitPointerLock()
   $('mbox').querySelectorAll('[data-city]').forEach(b=>onClick(b,()=>goCity(b.dataset.city,false)));
   $('mbox').querySelectorAll('[data-cnew]').forEach(b=>onClick(b,()=>{ if(confirm('Build a brand new '+PLACES[b.dataset.cnew].name+'? Everything you built in this one will be gone.'))goCity(b.dataset.cnew,true); }));
   tap($('cBack'),()=>{ if(titleOn)$('modal').style.display='none'; else closeMenu(); }); }
-function goCity(k,fresh){ if(!srAllowed(k)){ srLockedMsg(k); return; } const fromStation=place==='station'; if(place!==k)petsLeaving(); const kit={coins,owned:owned.slice(),weapon,arrows:{...arrows}}; if(place!==k)saveNow(); if(fresh)try{ localStorage.removeItem(PLACES[k].key); }catch(e){}
+function goCity(k,fresh){ if(!srAllowed(k)){ srLockedMsg(k); return; } const fromStation=place==='station'; if(place!==k)petsLeaving(); const kit=kitFor(k); if(place!==k)saveNow(); if(fresh)try{ localStorage.removeItem(PLACES[k].key); }catch(e){}
   if(place!==k||fresh){ place=k; if(!loadPlace(k))newPlace(k,fromStation||k!=='survival'?'station':'survival'); } // a vacation spot gets a portal home to the station
   coins=kit.coins; owned=kit.owned; weapon=kit.weapon; arrows=cleanArrows(kit.arrows); hp=MAXHP; refreshWeapon(); updateHUD(); saveNow(); hadSave=true;
   if(titleOn)hideTitle(); applyMode(); closeMenu(); toast(PLACES[k].icon+' Welcome to '+PLACES[k].name+'!'+(k==='station'?'':' 🏖️ Enjoy your vacation! The portal back to the Research Station is right behind you.')); }
@@ -13958,7 +13968,12 @@ function srSnorkelSync(){ const on=curPlace()==='station'&&!!srK&&(!!srCareer().
 // Car World, then Coral Reef Restoration earns the Mountain Ranch. (The rest will unlock on a schedule decided later.)
 // An earned vacation spot stays open. Come back through the portal home, or ☰ → Back to the Research Station.
 const SR_VACATIONS=[['drag','🏁','Car World','Finish the 🤿 Reef Survey',()=>srReefC().s1==='done'],['ranch','🐴','Mountain Ranch','Finish 🪸 Coral Reef Restoration',()=>srReefC().s2==='done']];
-function srUnlocked(k){ const v=SR_VACATIONS.find(q=>q[0]===k); return !!(v&&v[4]()); }
+function srUnlocked(k){ if(k==='survival')return srReefC().s2==='done'; const v=SR_VACATIONS.find(q=>q[0]===k); return !!(v&&v[4]()); }
+// Survival World: unlocked for good by Coral Reef Restoration, no vacation needed. Die there and you're locked out
+// until you finish your next mission. Its weapons and coins stay in it (see kitFor).
+function srSurvDied(){ if(srDemo||demo)return false; const C=srCareer(); C.survLock=srMissionsDone(); C.survDied=1; srSave(); return true; }
+function srMissionsDone(){ const C=srCareer(), R=srReefC(); return [!!(C.m1&&C.m1.done),R.s1==='done',R.s2==='done',srDolC().s==='done',srTurC().s==='done'].filter(Boolean).length; }
+function srSurvLocked(){ const L=srCareer().survLock; return L!==undefined&&L!==null&&srMissionsDone()<=L; }
 // each finished milestone mission earns one vacation; each trip uses one up. Unlocked spots stay unlocked, but you need a
 // vacation left to go, and while you're on one you can come and go from that spot until you're back at the station.
 function srVacEarned(){ return SR_VACATIONS.filter(v=>v[4]()).length; }
@@ -13967,8 +13982,8 @@ function srVacLeft(){ return Math.max(0,srVacEarned()-srVacUsed()); }
 // portal blocks only show in the bottom bar once their world is unlocked (the station's own portal always shows)
 function srHotbarSync(){ if(typeof slots==='undefined')return; let hidSel=false; for(const id in slots){ const b=B[id]; if(!b||!b.portal)continue; const show=b.portal==='station'||srUnlocked(b.portal); const want=show?'':'none'; if(slots[id].style.display!==want)slots[id].style.display=want; if(!show&&+id===sel)hidSel=true; }
   if(hidSel){ const l=order(); if(l.length)select(l[0],false); } }
-function srAllowed(k){ k=String(k||'').split('/')[0]; if(k==='station')return true; return srUnlocked(k)&&srCareer().onVac===k; }
-function srLockedMsg(k){ const v=SR_VACATIONS.find(q=>q[0]===String(k).split('/')[0]); srToastBig(v&&srUnlocked(v[0])?'🏖️ '+v[2]+' is unlocked, but you need a vacation to go. '+(srVacLeft()?'Pick it at 📡 Mission Control.':'Finish another mission to earn one!'):v?'🔒 '+v[2]+' is a vacation you earn: '+v[3].replace(/^Finish/,'finish')+' first.':'🔒 That world is locked for now. Keep working at the station: finishing missions earns vacations!',4500); }
+function srAllowed(k){ k=String(k||'').split('/')[0]; if(k==='station')return true; if(k==='survival')return srUnlocked('survival')&&!srSurvLocked(); return srUnlocked(k)&&srCareer().onVac===k; }
+function srLockedMsg(k){ if(String(k).split('/')[0]==='survival')return srToastBig(srUnlocked('survival')?'💀 You were defeated in Survival World, so it\'s locked until you finish your next mission'+(srNextMission()?' ('+srNextMission()+')':'')+'. Your weapons are waiting for you there!':'🔒 Survival World unlocks when you finish 🪸 Coral Reef Restoration.',5000); const v=SR_VACATIONS.find(q=>q[0]===String(k).split('/')[0]); srToastBig(v&&srUnlocked(v[0])?'🏖️ '+v[2]+' is unlocked, but you need a vacation to go. '+(srVacLeft()?'Pick it at 📡 Mission Control.':'Finish another mission to earn one!'):v?'🔒 '+v[2]+' is a vacation you earn: '+v[3].replace(/^Finish/,'finish')+' first.':'🔒 That world is locked for now. Keep working at the station: finishing missions earns vacations!',4500); }
 function srVacationGo(k){ const C=srCareer(); if(!srUnlocked(k)||srVacLeft()<1)return srLockedMsg(k); C.vac=C.vac||{}; C.vac[k]=(C.vac[k]||0)+1; C.onVac=k; srSave(); closeMenu(); goCity(k,false); }
 function srVacationsHTML(){ const left=srVacLeft(); return '<h3>🏖️ Vacations</h3><div class="say">Hard work earns time off! Finishing missions earns vacations and unlocks new spots. Each trip uses up one vacation; when you\'re done, take the portal home (or ☰ → Back to the Research Station).<br><b>🎟️ Vacations available: '+left+'</b></div>'+
   SR_VACATIONS.map(([k,ic,nm,req,ok])=>{ const go=ok()&&left>0; return '<div class="item'+(go?'':' srLock')+'"><div class="ic">'+ic+'</div><div class="tx"><b>'+nm+'</b><div class="fx">'+(!ok()?'🔒 '+req+' to unlock it':go?'Unlocked: pack your bags!':'Unlocked · finish another mission to earn a vacation')+'</div></div>'+(go?'<button class="ibtn" data-vac="'+k+'">Go</button>':'')+'</div>'; }).join('')+
@@ -13978,8 +13993,12 @@ function srVacationsBind(){ $('mbox').querySelectorAll('[data-vac]').forEach(b=>
 function srVacationNews(){ if(srDemo)return; const C=srCareer(); C.vacTold=C.vacTold||{}; if(srDlg)return;
   if(C.onVac){ const v=SR_VACATIONS.find(q=>q[0]===C.onVac), next=SR_VACATIONS.find(q=>!q[4]()); C.onVac=null; srSave();
     return srSay([['reyes','Welcome back! I hope '+(v?v[2]:'your vacation')+' was fun. Vacation\'s over, though: back to work, scientist!'],['reyes',srVacLeft()?'You still have '+srVacLeft()+' vacation'+(srVacLeft()>1?'s':'')+' saved up at Mission Control.':next?'Finish your next mission to earn another vacation. It also unlocks the '+next[1]+' '+next[2]+'! ('+next[3]+'.)':'Keep up the great work. More vacations are coming!']]); }
+  if(C.survDied){ C.survDied=0; srSave(); return srSay([['reyes','Rough day out there? You\'re safe back at the station.'],['reyes','Survival World is closed to you until you finish your next mission'+(srNextMission()?': '+srNextMission():'')+'. Your weapons stayed behind in Survival, so they\'ll be there when you go back.']]); }
+  const survNews=[['reyes','One more reward for restoring the reef: 🌍 Survival World is now unlocked for good! You don\'t need a vacation to go. Take the portal by the lab\'s west door.'],['reyes','Two rules. Anything you win or buy in Survival (weapons and coins) stays in Survival: it never comes back to the station. And be careful: if you\'re defeated there, you\'re locked out until you finish your next mission.']];
+  const survNew=srUnlocked('survival')&&!C.vacTold.survival; if(survNew&&C.vacTold.ranch){ C.vacTold.survival=1; srSave(); srSfx('fanfare'); srBanner('🌍 Unlocked for good!','Survival World',3600); return setTimeout(()=>srSay(survNews),3800); }
   for(const [k,ic,nm,req,ok] of SR_VACATIONS)if(ok()&&!C.vacTold[k]){ C.vacTold[k]=1; srSave(); srSfx('fanfare'); srBanner('🏖️ Vacation earned!',ic+' '+nm,3600);
-    return setTimeout(()=>srSay([['reyes','You\'ve earned a vacation, and '+ic+' '+nm+' is now unlocked! Go to 📡 Mission Control and pick a spot under 🏖️ Vacations. Have fun, then come back to work and earn the next one!']]),3800); } }
+    const extra=k==='ranch'&&survNew?(C.vacTold.survival=1,srSave(),survNews):[];
+    return setTimeout(()=>srSay([['reyes','You\'ve earned a vacation, and '+ic+' '+nm+' is now unlocked! Go to 📡 Mission Control and pick a spot under 🏖️ Vacations. Have fun, then come back to work and earn the next one!'],...extra]),3800); } }
 
 // ================= THE RECOVERY POOLS: TURTLES AND FISH, AND FEEDING TIME =================
 // The turtle pool has two green sea turtles in rehab; the big pool is a recovery tank for a school of fish. Stand by a pool
@@ -14865,14 +14884,14 @@ function srHelpHTML(){ return '<h2>🐬 Sea Rescue</h2>You are a new intern at a
   '<li><b>Boat:</b> walk up to R/V Tethys and board it. Steer where you look. Watch the tide in the channel!</li><li><b>Diving:</b> your snorkel set lets you stay under 3× longer. Watch the 🫧 air bubbles.</li></ul>'+
   '<h3>The station</h3><ul><li>🔬 Research Building: the 4 training labs, the 🎓 Certification Desk and 📡 Mission Control</li><li>🐋 Rehab pools and 🩺 vet clinic to the south</li><li>⚓ The dock, the 📈 tide board and the boat to the east</li><li>🪸 The reef offshore to the northeast · 🌿 the seagrass lagoon south of the sandbar · 🌳 mangroves to the north</li><li>🌀 A portal by the west door goes to a Survival world, where you can build and mine like in Blockstar</li></ul>'; }
 // --- starting (or going back to) the station
-function startStation(fresh){ const kit=mode==='survival'?{coins,owned:owned.slice(),weapon,arrows:{...arrows}}:loadKit(); if(hadSave&&place!=='station')saveNow();
+function startStation(fresh){ const kit=hadSave?kitFor('station'):loadKit('station'); if(hadSave&&place!=='station'){ petsLeaving(); saveNow(); }
   if(fresh)try{ localStorage.removeItem(PLACES.station.key); }catch(e){}
   mode='survival'; if(fresh||!loadPlace('station')){ newPlace('station',null); yaw=Math.PI/2; pitch=-0.1; }
   coins=kit.coins; owned=kit.owned; weapon=kit.weapon; arrows=cleanArrows(kit.arrows); hp=MAXHP; refreshWeapon(); updateHUD(); if(hadSave||fresh)saveNow(); hadSave=true;
   if(titleOn)hideTitle(); applyMode(); closeMenu(); }
-window.__sr={get K(){return srK;},career:()=>srCareer(),step:s=>srStep(s),labOpen:(k,e)=>srLabOpen(k,e),get L(){return srL;},action:()=>srAction(),startStation,srTideSet,srTideAt,srHours,srDrift,srField,srRho,SR,get dlg(){return srDlg;},dlgNext:()=>srDlgNext(),reset:()=>srReset(),ceremony:()=>srCeremony(),exam:()=>srExamStart(),survey:()=>srSurveyStart(),open:k=>srOpenBook(k), tur:()=>srTurC(), turStart:()=>srTurStart(), turStep:s=>srTurStep(s), dol:()=>srDolC(), dolStart:()=>srDolStart(), demoStart:()=>srDemoStart(), demoStop:()=>srDemoStop(), get srDemo(){return srDemo;}, feed:k=>srFeed(k), hotbar:()=>[...document.querySelectorAll('#hotbar .slot')].filter(s=>s.style.display!=='none').length, allowed:k=>srAllowed(k), vacGo:k=>srVacationGo(k), mc:()=>srMissionControl(), get place(){return place;}, suitPick:()=>srSuitPick(), reef:()=>srReefC(), reefStart:n=>srReefStart(n), get target(){return target;},get tileCount(){return tileCount;}};
+window.__sr={die:s=>die(s),survLocked:()=>srSurvLocked(),get K(){return srK;},career:()=>srCareer(),step:s=>srStep(s),labOpen:(k,e)=>srLabOpen(k,e),get L(){return srL;},action:()=>srAction(),startStation,srTideSet,srTideAt,srHours,srDrift,srField,srRho,SR,get dlg(){return srDlg;},dlgNext:()=>srDlgNext(),reset:()=>srReset(),ceremony:()=>srCeremony(),exam:()=>srExamStart(),survey:()=>srSurveyStart(),open:k=>srOpenBook(k), tur:()=>srTurC(), turStart:()=>srTurStart(), turStep:s=>srTurStep(s), dol:()=>srDolC(), dolStart:()=>srDolStart(), demoStart:()=>srDemoStart(), demoStop:()=>srDemoStop(), get srDemo(){return srDemo;}, feed:k=>srFeed(k), hotbar:()=>[...document.querySelectorAll('#hotbar .slot')].filter(s=>s.style.display!=='none').length, allowed:k=>srAllowed(k), vacGo:k=>srVacationGo(k), mc:()=>srMissionControl(), get place(){return place;}, suitPick:()=>srSuitPick(), reef:()=>srReefC(), reefStart:n=>srReefStart(n), get target(){return target;},get tileCount(){return tileCount;}};
 // ================= END OF SEA RESCUE =================
-srHotbarSync(); petsLoad(); fishBagLoad(); hadSave=loadCurrent(); if(hadSave&&!srAllowed(place)){ hadSave=true; startStation(false); } if(!hadSave) startStation();
+srHotbarSync(); petsLoad(); fishBagLoad(); hadSave=loadCurrent(); if(hadSave&&place!=='survival'){ if(!localStorage.getItem(KIT_SURV))try{ localStorage.setItem(KIT_SURV,JSON.stringify(loadKit('survival'))); }catch(e){} const k=kitStrip(kitNow()); owned=k.owned; weapon=k.weapon; refreshWeapon(); saveNow(); } if(hadSave&&!srAllowed(place)){ hadSave=true; startStation(false); } if(!hadSave) startStation();
 $('bCam').textContent=camMode===1?'👁 1st':'👁 3rd'; $('bCam').classList.toggle('on',camMode===3);
 $('bFly').classList.toggle('on',fly); document.body.classList.toggle('fly',fly);
 showTitle();
