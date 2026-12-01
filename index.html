@@ -13589,6 +13589,7 @@ function srAction(){ const K=srK; if(!K||!onStation()||demo||srDlg||K.cam||K.res
     if(Math.hypot(pl.p[0]-B.x,pl.p[2]-B.z)<3.6)return {label:'🚤 Board R/V Tethys',fn:()=>{ if(!C.license){ srSay([['leo','Ahoy! Only licensed scientists can take R/V Tethys out. Finish your training with Dr. Reyes first, and she\'s all yours.']]); return; } srBoard(B); }};
     if(J.g.visible&&Math.hypot(pl.p[0]-J.x,pl.p[2]-J.z)<2.8)return {label:'🌊 Ride the wave runner',fn:()=>{ if(!C.jetOK){ srSay([['leo','Hey! Ask me first before you take the wave runner.']]); return; } srBoard(J); }}; }
   { const r=srLitterAction(); if(r)return r; }
+  if(Math.hypot(pl.p[0]-SR.wx[0],pl.p[2]-SR.wx[1])<3.4&&Math.abs(pl.p[1]-SR.G)<2.5)return {label:'🌦️ Take a reading',fn:srWxOpen};
   if(K.pole&&K.pole.visible&&Math.hypot(pl.p[0]-SR_POLE[0],pl.p[2]-SR_POLE[1])<2.2&&Math.abs(pl.p[1]-SR.G)<2)return {label:'🎣 Pick up the fishing pole',fn:srPoleTake};
   { const r=srDolAction(); if(r)return r; }
   { const r=srTurAction(); if(r)return r; }
@@ -14174,8 +14175,8 @@ function srOpenBook(tab){ if(document.pointerLockElement)document.exitPointerLoc
   $('mbox').querySelectorAll('[data-t]').forEach(b=>onClick(b,()=>srOpenBook(b.dataset.t))); tap($('srBkX'),closeMenu); if($('srUni'))tap($('srUni'),()=>{ C.uniform=!C.uniform; srSave(); dressHero(); srOpenBook('gear'); }); if($('srBkTide'))tap($('srBkTide'),()=>srTidePlanner(false)); }
 
 // ================= EACH FRAME =================
-function srTick(dt){ const K=srK; K.t+=dt; srClockTick(dt); srSeaTick(dt); srCraftsTick(dt); srHelpTick(dt); srHurtTick(dt); srCeremonyTick(dt); srSurveyTick(dt); srReefTick(dt); srPoolTick(dt); srDolTick(dt); if(srDolOn())srDolArrive(); srTurTick(dt); if(srTurOn())srTurArrive(); srBirdsTick(dt); srBinoTick(dt); srLitterTick(dt); if(srDemo)srDemoTick(dt); srDlgTick(dt); srHudTick(); if(K.rescue)K.rescue.tick(dt);
-  if(K.globe)K.globe.rotation.y+=dt*0.25; if(K.disc)K.disc.rotation.y+=dt*0.8; if(K.moonArm)K.moonArm.rotation.y+=dt*0.3; if(K.cups)K.cups.rotation.y+=dt*4; if(K.radioL)K.radioL.visible=srCareer().step!=='m1_call'||Math.sin(K.t*8)>0;
+function srTick(dt){ const K=srK; K.t+=dt; srClockTick(dt); srSeaTick(dt); srCraftsTick(dt); srHelpTick(dt); srHurtTick(dt); srCeremonyTick(dt); srSurveyTick(dt); srReefTick(dt); srPoolTick(dt); srDolTick(dt); if(srDolOn())srDolArrive(); srTurTick(dt); if(srTurOn())srTurArrive(); srBirdsTick(dt); srBinoTick(dt); srLitterTick(dt); srWxPrompt(); if(srDemo)srDemoTick(dt); srDlgTick(dt); srHudTick(); if(K.rescue)K.rescue.tick(dt);
+  if(K.globe)K.globe.rotation.y+=dt*0.25; if(K.disc)K.disc.rotation.y+=dt*0.8; if(K.moonArm)K.moonArm.rotation.y+=dt*0.3; if(K.cups)K.cups.rotation.y+=dt*(0.5+srWxAt(srHours()).spd*0.4); // the cups spin with the wind speed if(K.radioL)K.radioL.visible=srCareer().step!=='m1_call'||Math.sin(K.t*8)>0;
   for(const m of K.marks){ m.ph+=dt; m.g.position.y=srWaterTop()-0.3+Math.sin(m.ph*1.3)*0.05; m.lamp.visible=Math.sin(m.ph*3)>0; }
   if(K.beacon.visible){ K.beacon.ring.rotation.z+=dt; const bx=K.beacon.position.x, bz=K.beacon.position.z, gyy=srGy(bx,bz); K.beacon.ring.position.y=Math.max(srWaterTop(),gyy)+0.2; const near=Math.hypot(pl.p[0]-bx,pl.p[2]-bz)<9; K.beacon.children[0].visible=!near; }
   // the people: techs walk their rounds, everyone turns to look at you when you're near
@@ -14906,7 +14907,7 @@ function startStation(fresh){ const kit=hadSave?kitFor('station'):loadKit('stati
   mode='survival'; if(fresh||!loadPlace('station')){ newPlace('station',null); yaw=Math.PI/2; pitch=-0.1; }
   coins=kit.coins; owned=kit.owned; weapon=kit.weapon; arrows=cleanArrows(kit.arrows); hp=MAXHP; refreshWeapon(); updateHUD(); if(hadSave||fresh)saveNow(); hadSave=true;
   if(titleOn)hideTitle(); applyMode(); closeMenu(); }
-window.__sr={die:s=>die(s),bino:o=>srBinoToggle(o),lit:()=>srLitC(),litItems:()=>srLitter(),litStart:()=>srLitterStart(),aim:(x,y,z)=>srAimAt(x,y,z,999),survLocked:()=>srSurvLocked(),get K(){return srK;},career:()=>srCareer(),step:s=>srStep(s),labOpen:(k,e)=>srLabOpen(k,e),get L(){return srL;},action:()=>srAction(),startStation,srTideSet,srTideAt,srHours,srDrift,srField,srRho,SR,get dlg(){return srDlg;},dlgNext:()=>srDlgNext(),reset:()=>srReset(),ceremony:()=>srCeremony(),exam:()=>srExamStart(),survey:()=>srSurveyStart(),open:k=>srOpenBook(k), tur:()=>srTurC(), turStart:()=>srTurStart(), turStep:s=>srTurStep(s), dol:()=>srDolC(), dolStart:()=>srDolStart(), demoStart:()=>srDemoStart(), demoStop:()=>srDemoStop(), get srDemo(){return srDemo;}, feed:k=>srFeed(k), hotbar:()=>[...document.querySelectorAll('#hotbar .slot')].filter(s=>s.style.display!=='none').length, allowed:k=>srAllowed(k), vacGo:k=>srVacationGo(k), mc:()=>srMissionControl(), get place(){return place;}, suitPick:()=>srSuitPick(), reef:()=>srReefC(), reefStart:n=>srReefStart(n), get target(){return target;},get tileCount(){return tileCount;}};
+window.__sr={die:s=>die(s),wxAt:h=>srWxAt(h),wxOpen:()=>srWxOpen(),bino:o=>srBinoToggle(o),lit:()=>srLitC(),litItems:()=>srLitter(),litStart:()=>srLitterStart(),aim:(x,y,z)=>srAimAt(x,y,z,999),survLocked:()=>srSurvLocked(),get K(){return srK;},career:()=>srCareer(),step:s=>srStep(s),labOpen:(k,e)=>srLabOpen(k,e),get L(){return srL;},action:()=>srAction(),startStation,srTideSet,srTideAt,srHours,srDrift,srField,srRho,SR,get dlg(){return srDlg;},dlgNext:()=>srDlgNext(),reset:()=>srReset(),ceremony:()=>srCeremony(),exam:()=>srExamStart(),survey:()=>srSurveyStart(),open:k=>srOpenBook(k), tur:()=>srTurC(), turStart:()=>srTurStart(), turStep:s=>srTurStep(s), dol:()=>srDolC(), dolStart:()=>srDolStart(), demoStart:()=>srDemoStart(), demoStop:()=>srDemoStop(), get srDemo(){return srDemo;}, feed:k=>srFeed(k), hotbar:()=>[...document.querySelectorAll('#hotbar .slot')].filter(s=>s.style.display!=='none').length, allowed:k=>srAllowed(k), vacGo:k=>srVacationGo(k), mc:()=>srMissionControl(), get place(){return place;}, suitPick:()=>srSuitPick(), reef:()=>srReefC(), reefStart:n=>srReefStart(n), get target(){return target;},get tileCount(){return tileCount;}};
 // ================= BIRDWATCHING: THE BINOCULARS AND THE COASTAL BIRDS =================
 // Licensed scientists carry binoculars. Tap 🔭 (or press B) to look through them: the view zooms in, and holding a bird in
 // the middle of the view for a moment logs it in the notebook. The Observation Tower is the best place to look from.
@@ -15030,6 +15031,66 @@ function srLitterStart(){ const L=srLitC(); closeMenu(); L.s='on'; L.got=L.got||
   srSay([['reyes','Last night\'s storm blew litter all over our area. Before the animals find it, we need to.'],['reyes','There are <b>16 dangerous pieces</b>: plastic bags, fishing line, balloons, a ghost net and more. They\'re on the beaches, the dock, in the mangroves, by the pools, on the sandbar, out on the barrier island, and even down on the reef.'],
     ['reyes','Tip: climb the 🔭 Observation Tower and scan with your binoculars. Anything you spot gets a ❗ marker. Then go and pick it up. Some spots are easier to reach by boat!']]); }
 function srLitterObjective(){ const L=srLitC(); if(L.s!=='on')return null; const n=L.got.filter(Boolean).length; return '🗑️ Storm cleanup: '+n+' / 16 pieces of litter picked up. Search the beaches, dock, mangroves, sandbar, island and reef (🔭 binoculars help!).'; }
+
+// ================= THE WEATHER STATION: TAKE A READING =================
+// Walk past the weather station and it asks if you want a reading. The numbers come from a simple model of a warm coastal
+// day that follows the station clock: the air heats up after sunrise and peaks mid-afternoon, a sea breeze blows in off the
+// water in the afternoon and a land breeze blows out at night, humidity drops as the air warms, the barometer has its
+// small twice-a-day "atmospheric tide", and some days build afternoon thunderstorms (the pressure falls first).
+// Readings are saved in a log, so you can compare morning and afternoon, or today and yesterday.
+function srWxDay(d){ const r=mulberry32(9137+d*7919); r(); return {tmax:29+r()*4, tmin:23+r()*2.5, cloud:r(), storm:r()<0.28, p0:1012+r()*7, dir0:r()*40-20, wind0:0.8+r()*0.5, wt:27.2+r()*1.6}; }
+function srWxAt(h){ const d=Math.floor(h/24), hr=((h%24)+24)%24, D=srWxDay(d), Dn=srWxDay(d+1);
+  // air temperature: coolest around sunrise (6 am), warmest around 3 pm
+  const k=hr>=6&&hr<15?(1-Math.cos((hr-6)/9*Math.PI))/2:(1+Math.cos(((hr+9)%24)/15*Math.PI))/2; // 0 at 6 am, 1 at 3 pm
+  const stormy=D.storm&&hr>=14&&hr<18.5, rainCool=D.storm&&hr>=14?Math.min(1,(hr-14)/1.2)*4*(hr<18.5?1:Math.max(0.3,1-(hr-18.5)/6)):0; // rain-cooled air lingers into the evening
+  const T=D.tmin+(D.tmax-D.tmin)*k-rainCool;
+  // relative humidity falls as the air warms (the same water vapour, but warm air can hold more)
+  const RH=Math.min(98,Math.round(stormy?92:88-30*k+D.cloud*6));
+  const a=17.27, b=237.7, g=a*T/(b+T)+Math.log(RH/100), dew=b*g/(a-g);
+  // wind: an onshore sea breeze (from the east, off the water) builds after late morning; a gentle land breeze at night
+  const sea=hr>=10.5&&hr<20?Math.sin((hr-10.5)/9.5*Math.PI):0, land=sea>0?0:0.35+0.15*Math.sin(hr);
+  let spd=(sea>0?5+12*sea:3+3*land)*D.wind0, dir=sea>0?95+D.dir0:265+D.dir0; if(stormy){ spd+=7; dir=(dir+60)%360; }
+  const gust=spd*(stormy?1.9:1.35);
+  // pressure: the day's weather, a fall before an afternoon storm, and the twice-daily atmospheric tide (highs near 10 am and 10 pm)
+  const P=D.p0+1.1*Math.cos((hr-10)/12*Math.PI*2)-(D.storm?Math.max(0,Math.min(1,(hr-8)/6))*3.5:0)+(Dn.p0-D.p0)*hr/24;
+  // UV: only while the sun is up, highest around 1 pm, less through clouds
+  const sun=hr>6&&hr<19.5?Math.sin((hr-6)/13.5*Math.PI):0, UV=Math.max(0,Math.round(11.5*Math.pow(sun,1.6)*(1-0.55*D.cloud)*(stormy?0.3:1)));
+  const sky=stormy?'⛈️ Thunderstorm':sun<=0?(D.cloud<0.4?'🌙 Clear night':'☁️ Cloudy night'):D.cloud<0.3?'☀️ Sunny':D.cloud<0.65?'⛅ Partly cloudy':'☁️ Mostly cloudy';
+  const rain=D.storm&&hr>=14?Math.round(Math.min(1,(hr-14)/3)*(18+D.cloud*20)):0;
+  const WT=D.wt+0.6*k; // the sea warms a little in the afternoon, but much less than the air (water has a high heat capacity)
+  return {h,hr,T,RH,dew,spd,gust,dir,P,UV,sky,rain,WT,stormDay:D.storm,sea:sea>0,cloud:D.cloud}; }
+function srCompass(d){ return ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round(((d%360)+360)%360/22.5)%16]; }
+function srTideNext(h){ const up=srTideAt(h+0.1)>srTideAt(h); for(let t=0.1;t<14;t+=0.05){ const a=srTideAt(h+t), b2=srTideAt(h+t+0.05); if(up?b2<a:b2>a)return [up?'High':'Low',h+t,a]; } return null; }
+function srWxPrompt(){ const K=srK; if(!K||!srCareer().license&&srCareer().step==='intro')return; const near=Math.hypot(pl.p[0]-SR.wx[0],pl.p[2]-SR.wx[1])<3.4&&Math.abs(pl.p[1]-SR.G)<2.5&&!K.ride;
+  if(near&&!K.wxAsk&&!srDlg&&!paused){ K.wxAsk=1; srToastBig('☁️ You\'re at the weather station. Want to take a reading? Tap 🌦️ Take a reading'+(IS_TOUCH?'':' (or press E)')+'.',4200); }
+  if(!near&&Math.hypot(pl.p[0]-SR.wx[0],pl.p[2]-SR.wx[1])>7)K.wxAsk=0; }
+function srWxOpen(){ if(document.pointerLockElement)document.exitPointerLock(); paused=true; const C=srCareer(), h=srHours(), W=srWxAt(h), W3=srWxAt(h-3), tide=srTideNow(h), tn=srTideNext(h);
+  const F=c=>Math.round(c*9/5+32), kt=v=>Math.round(v), mph=v=>Math.round(v*1.151), dP=W.P-W3.P, trend=dP>0.6?'rising ↗':dP<-0.6?'falling ↘':'steady →';
+  const cell=(ic,lab,val,sub)=>'<div style="background:#14324a;border-radius:10px;padding:8px 10px"><div style="font-size:12px;opacity:.8">'+ic+' '+lab+'</div><div style="font-size:20px;font-weight:900">'+val+'</div>'+(sub?'<div style="font-size:11.5px;opacity:.85">'+sub+'</div>':'')+'</div>';
+  const notes=[];
+  if(W.sea)notes.push('🌬️ <b>Sea breeze:</b> the land heats up faster than the water, so warm air rises over the land and cooler air off the sea flows in to replace it. That\'s why the wind is blowing <b>from the '+srCompass(W.dir)+'</b>, off the water.');
+  else if(W.hr>=20||W.hr<10)notes.push('🌙 <b>Land breeze:</b> overnight the land cools faster than the water, so until the sun warms the land again, the breeze drifts gently from the land out to sea.');
+  if(dP<-0.6)notes.push('📉 The pressure has dropped <b>'+Math.abs(dP).toFixed(1)+' hPa</b> in 3 hours. Falling pressure means rising air, clouds and often storms on the way.');
+  if(W.sky.includes('Thunder'))notes.push('⛈️ <b>Thunderstorm!</b> Afternoon storms are common on warm coasts: the sea breeze pushes moist air up over the hot land until it builds towering clouds. No boating or swimming while there\'s lightning.');
+  else if(W.stormDay&&W.hr<14&&W.hr>=8)notes.push('⚠️ Hot, humid air and falling pressure: <b>thunderstorms are likely this afternoon</b>. Plan boat trips for the morning.');
+  if(W.UV>=8)notes.push('🧴 UV index <b>'+W.UV+'</b> is very high: sunburn in under 15 minutes. Reef-safe sunscreen, hat and long sleeves.');
+  if(W.T-W.dew<3)notes.push('💧 The air temperature is close to the dew point, so the air is almost full of water vapour: it feels sticky, and fog or dew can form.');
+  notes.push('🌡️ The sea ('+W.WT.toFixed(1)+' °C) changes temperature much less than the air: water takes a lot of energy to heat up. '+(W.WT>=29.5?'At over 29.5 °C, corals start to get heat stress and can bleach.':'Corals here are comfortable below about 29.5 °C.'));
+  $('mbox').innerHTML='<h2>☁️ Weather Station Reading</h2><div class="say">'+srTimeStr(h)+' · <b>'+W.sky+'</b></div>'+
+    '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0">'+
+    cell('🌡️','Air temperature',W.T.toFixed(1)+' °C',F(W.T)+' °F')+cell('💧','Humidity',W.RH+' %','Dew point '+W.dew.toFixed(1)+' °C ('+F(W.dew)+' °F)')+
+    cell('🌬️','Wind',kt(W.spd)+' kt '+srCompass(W.dir),mph(W.spd)+' mph · gusts '+kt(W.gust)+' kt')+cell('🧭','Wind direction',Math.round((W.dir+360)%360)+'°','blowing from the '+srCompass(W.dir))+
+    cell('📊','Pressure',W.P.toFixed(1)+' hPa',trend+' ('+(dP>=0?'+':'')+dP.toFixed(1)+' in 3 h)')+cell('☀️','UV index',W.UV,W.UV<3?'Low':W.UV<6?'Moderate':W.UV<8?'High':W.UV<11?'Very high':'Extreme')+
+    cell('🌧️','Rain today',W.rain+' mm',W.rain?'from the afternoon storm':'dry so far')+cell('🌊','Sea temperature',W.WT.toFixed(1)+' °C',F(W.WT)+' °F')+
+    cell('🌊','Tide',(tide>=0?'+':'')+tide.toFixed(2)+' m'+(srTideLock()!==null?' 🔒':''),tn?tn[0]+' tide '+srTimeStr(tn[1]).replace(/^Day \d+, /,'')+' ('+(tn[2]>=0?'+':'')+tn[2].toFixed(2)+' m)':'')+cell('🌙','Moon',srPhaseName(srMoonAge(h)).replace(/ \S+$/,''),srMoonAge(h).toFixed(1)+' days old')+'</div>'+
+    '<div style="font-size:13px;line-height:1.4">'+notes.map(n=>'<div style="margin:5px 0">'+n+'</div>').join('')+'</div>'+
+    '<div id="srWxLog"></div><div class="row"><button class="mbtn gold" id="srWxSave">📝 Record this reading</button><button class="mbtn gray" id="srWxX">Close</button></div>';
+  $('modal').style.display='flex'; srDiscover('weather'); const showLog=()=>{ const L=C.wxLog||[]; $('srWxLog').innerHTML=L.length?'<h3>📝 Your weather log</h3><div style="overflow-x:auto"><table style="width:100%;font-size:12px;border-collapse:collapse;text-align:center"><tr style="opacity:.8"><th>When</th><th>Air</th><th>Hum.</th><th>Wind</th><th>Pressure</th><th>Sky</th></tr>'+L.slice(-8).reverse().map(r=>'<tr style="border-top:1px solid #2a4a66"><td>'+srTimeStr(r.h).replace(', ','<br>')+'</td><td>'+r.T.toFixed(1)+' °C</td><td>'+r.RH+'%</td><td>'+Math.round(r.spd)+' kt '+srCompass(r.dir)+'</td><td>'+r.P.toFixed(1)+'</td><td>'+r.sky.split(' ')[0]+'</td></tr>').join('')+'</table></div>':''; };
+  showLog(); tap($('srWxX'),closeMenu);
+  tap($('srWxSave'),()=>{ C.wxLog=C.wxLog||[]; const last=C.wxLog[C.wxLog.length-1]; if(last&&h-last.h<1){ srToastBig('📝 You just recorded one. Come back in an hour or so: the weather changes through the day!'); return; }
+    C.wxLog.push({h,T:W.T,RH:W.RH,spd:W.spd,dir:W.dir,P:W.P,sky:W.sky}); if(C.wxLog.length>40)C.wxLog.shift(); srSave(); showLog(); srSfx('ding');
+    const n=C.wxLog.length; if(n===1||n%5===0)srReward(2,10,n===1?'First weather reading':n+' weather readings'); else srToastBig('📝 Reading recorded. Compare it with your others in the log.'); $('srWxSave').disabled=true; $('srWxSave').style.opacity=0.5; }); }
+SR_NOTES.weather=['☁️','Coastal weather','Reading the weather station','science',{Temperature:'Air heats and cools much faster than water. The sea barely changes from day to night.',Wind:'Sea breezes blow in off the water on sunny afternoons; land breezes blow out at night.',Pressure:'Falling pressure warns of clouds and storms. Rising pressure brings fair weather.',Humidity:'Warm air can hold more water vapour, so humidity drops in the afternoon even when the air is just as wet.',Why:'Scientists check the weather before every boat trip and dive, and keep long records to track changes in climate.'}];
 
 // ================= END OF SEA RESCUE =================
 srHotbarSync(); petsLoad(); fishBagLoad(); hadSave=loadCurrent(); if(hadSave&&place!=='survival'){ if(!localStorage.getItem(KIT_SURV))try{ localStorage.setItem(KIT_SURV,JSON.stringify(loadKit('survival'))); }catch(e){} const k=kitStrip(kitNow()); owned=k.owned; weapon=k.weapon; refreshWeapon(); saveNow(); } if(hadSave&&!srAllowed(place)){ hadSave=true; startStation(false); } if(!hadSave) startStation();
