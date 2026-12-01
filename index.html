@@ -909,7 +909,7 @@ const LOOK0={skin:'#e0b08a',eyes:'#2a4a8a',hair:'short',hairC:'#3b2a1a',top:'tee
 const ARMOR_OPTS=[['none','None'],['leather','Leather'],['iron','Iron'],['gold','Gold'],['diamond','Diamond']];
 const LOOK_OPTS={
   hair:[['short','Short'],['long','Long'],['ponytail','Ponytail'],['bun','Bun'],['braids','Braids'],['spiky','Spiky'],['curly','Big curly'],['mohawk','Mohawk'],['buzz','Buzz cut'],['bald','Bald']],
-  top:[['tee','T-shirt'],['long','Long sleeves'],['tank','Tank top'],['hoodie','Hoodie'],['stripes','Stripes'],['jacket','Jacket'],['flannel','Flannel shirt'],['vikingsix','🛡️ Viking 6-pack (shirt off)']],
+  top:[['tee','T-shirt'],['long','Long sleeves'],['tank','Tank top'],['hoodie','Hoodie'],['stripes','Stripes'],['jacket','Jacket'],['flannel','Flannel shirt']],
   bottom:[['pants','Pants'],['jeans','Jeans'],['shorts','Shorts'],['skirt','Skirt'],['dress','Dress'],['wraps','🧶 Wool trousers + leg wraps'],['lkilt','Leather kilt'],['lshorts','Leather shorts']],
   shoes:[['shoes','Shoes'],['sneakers','Sneakers'],['boots','Boots'],['cowboy','Cowboy boots'],['bare','Barefoot']],
   helm:ARMOR_OPTS, chest:ARMOR_OPTS, legs:ARMOR_OPTS, boots:ARMOR_OPTS,
@@ -925,7 +925,12 @@ const ARMOR={leather:['#8a5a32','#5e3a1e',0],iron:['#c8ccd2','#8a9098',0],gold:[
 function cleanLook(o){ const L=Object.assign({},LOOK0); if(!o||typeof o!=='object')return L;
   for(const k in LOOK0){ const v=o[k]; if(typeof v!=='string')continue;
     if(LOOK_OPTS[k]){ if(LOOK_OPTS[k].some(p=>p[0]===v))L[k]=v; } else if(/^#[0-9a-f]{6}$/i.test(v))L[k]=v.toLowerCase(); }
+  for(const k of ['topC','bottomC'])if(skinLike(L[k],L.skin))L[k]=SAFE_CLOTH.find(c=>!skinLike(c,L.skin)); // clothes never match the skin, so nobody looks undressed
   return L; }
+// Sea Rescue: a shirt or bottoms close to the skin colour would look like no clothes at all, so those colours can't be picked
+const SAFE_CLOTH=['#2f3e7a','#1f8a8a','#d8202a','#2a2a30','#ffffff'];
+function skinLike(c,skin){ const h=x=>[1,3,5].map(i=>parseInt(x.substr(i,2),16)), A=h(c), B=h(skin), r=(A[0]+B[0])/2, dr=A[0]-B[0], dg=A[1]-B[1], db=A[2]-B[2];
+  return Math.sqrt((2+r/256)*dr*dr+4*dg*dg+(2+(255-r)/256)*db*db)<110; }
 let look=LOOK0; try{ look=cleanLook(JSON.parse(localStorage.getItem(LOOK_KEY)||'null')); }catch(e){}
 function shadeHex(h,f){ const c=new THREE.Color(h); if(f<1)c.multiplyScalar(f); else c.lerp(new THREE.Color(1,1,1),Math.min(1,f-1)); return '#'+c.getHexString(); }
 const lookMats={}; // shared colour materials, kept for the whole game
@@ -2227,17 +2232,17 @@ function ccRender(){
   let h=ccDir?dirTopHTML():'';
   if(ccTab==='outfits'){ const list=readOutfits();
     h+='<div class="ccl">Save the outfit you have on</div><div class="ccrow"><input id="ccName" maxlength="30" placeholder="Name it, like Knight or Beach day"><button class="ibtn" id="ccSave">💾 Save</button></div>';
-    h+='<div class="ccl">Ready-made</div><div class="item">'+dirDots(vikingSix())+'<div class="tx"><b>🛡️ Viking 6-pack</b><div class="fx">Shirt off, wool trousers with leg wraps, a wide leather belt</div></div><div class="sbtns"><button class="ibtn eq" id="ccSix">Wear</button></div></div>';
     h+='<div class="ccl">My outfits</div>'+(list.length?'':'<div class="fx" style="opacity:.75">Nothing saved yet. Dress up, give it a name and tap 💾 Save.</div>');
     list.forEach((o,i)=>{ const L=o.look; h+='<div class="item"><div class="ccdots">'+[L.hairC,L.skin,L.bottom==='dress'?L.bottomC:L.topC,L.bottomC].map(c=>'<i style="background:'+c+'"></i>').join('')+'</div><div class="tx"><b>'+esc(o.name)+'</b></div><div class="sbtns"><button class="ibtn eq" data-wear="'+i+'">Wear</button><button class="ibtn gray" data-del="'+i+'">✕</button></div></div>'; });
     h+='<div class="row"><button class="mbtn gray" id="ccReset">↺ Back to the starting look</button></div>';
   } else for(const r of CC_ROWS){ if(r.tab!==ccTab||(r.show&&!r.show(look)))continue; h+='<div class="ccl">'+r.l+'</div>';
-    if(r.sw){ const cur=look[r.k], custom=!r.sw.includes(cur); h+='<div class="sws">'+r.sw.map(c=>'<div class="sw'+(c===cur?' on':'')+'" data-k="'+r.k+'" data-v="'+c+'" style="background:'+c+'"></div>').join('')+
+    if(r.sw){ const cur=look[r.k], custom=!r.sw.includes(cur); h+='<div class="sws">'+r.sw.map(c=>{ const no=(r.k==='topC'||r.k==='bottomC')&&skinLike(c,look.skin); return '<div class="sw'+(c===cur?' on':'')+'"'+(no?' data-no="1" title="Too close to the skin color" style="background:'+c+';opacity:.25;outline:2px dashed #888;outline-offset:-4px"':' data-k="'+r.k+'" data-v="'+c+'" style="background:'+c+'"')+'></div>'; }).join('')+
       '<label class="swc'+(custom?' on':'')+'" title="Pick any color"'+(custom?' style="background:'+cur+'"':'')+'><input type="color" data-ck="'+r.k+'" value="'+cur+'"></label></div>'; }
     else h+='<div class="chips">'+LOOK_OPTS[r.k].map(([v,l])=>'<div class="chip'+(look[r.k]===v?' on':'')+'" data-k="'+r.k+'" data-v="'+v+'">'+l+'</div>').join('')+'</div>'; }
   const B2=$('ccBody'); B2.innerHTML=h; if(ccDir)dirTopBind();
   B2.querySelectorAll('[data-v]').forEach(el=>onClick(el,()=>{ look=cleanLook(Object.assign({},look,{[el.dataset.k]:el.dataset.v})); applyLook(); ccRender(); }));
-  B2.querySelectorAll('[data-ck]').forEach(el=>{ el.addEventListener('input',()=>{ look=cleanLook(Object.assign({},look,{[el.dataset.ck]:el.value})); applyLook(); el.parentNode.style.background=el.value; });
+  B2.querySelectorAll('[data-no]').forEach(el=>onClick(el,()=>toast('🚫 That color is too close to the skin color: it would look like no clothes. Pick another one!')));
+  B2.querySelectorAll('[data-ck]').forEach(el=>{ el.addEventListener('input',()=>{ const k=el.dataset.ck; look=cleanLook(Object.assign({},look,{[k]:el.value})); if(look[k]!==el.value.toLowerCase()&&(k==='topC'||k==='bottomC')){ toast('🚫 That color is too close to the skin color: it would look like no clothes. Pick another one!'); el.value=look[k]; } applyLook(); el.parentNode.style.background=look[k]; });
     el.addEventListener('change',ccRender); });
   if(ccTab==='outfits'){ const list=readOutfits();
     onClick($('ccSave'),()=>{ const n=$('ccName').value.trim()||('Outfit '+(list.length+1)); const i=list.findIndex(o=>o.name.toLowerCase()===n.toLowerCase());
@@ -2245,7 +2250,6 @@ function ccRender(){
       if(writeOutfits(list)){ toast('💾 Saved "'+n+'"'); ccRender(); } });
     B2.querySelectorAll('[data-wear]').forEach(el=>onClick(el,()=>{ look=cleanLook(list[+el.dataset.wear].look); applyLook(); toast('👕 Wearing "'+list[+el.dataset.wear].name+'"'); }));
     B2.querySelectorAll('[data-del]').forEach(el=>onClick(el,()=>{ const o=list[+el.dataset.del]; if(!confirm('Delete the outfit "'+o.name+'"?'))return; list.splice(+el.dataset.del,1); writeOutfits(list); ccRender(); }));
-    onClick($('ccSix'),()=>{ look=vikingSix(); applyLook(); toast('🛡️ Viking 6-pack! Norse wrestlers (glíma) fought in wool trousers with leg wraps.'); });
     onClick($('ccReset'),()=>{ if(!confirm('Go back to the starting look? Your saved outfits stay saved.'))return; look=cleanLook(LOOK0); applyLook(); ccRender(); }); } }
 onClick($('ccRand'),()=>{ look=randomLook(); applyLook(); ccRender(); sfx('coin'); });
 onClick($('ccDone'),ccClose);
@@ -2598,7 +2602,7 @@ let ccDir=null;
 function dirOpen(k){ const C=costumeFor(k); ccDir={k,was:look,weapon:C.weapon}; look=cleanLook(C.look); $('mbox').classList.remove('wide'); ccOpen(); $('ccDone').textContent='🎬 Use this costume'; $('ccHead').textContent='🎬 Director\'s Wardrobe'; applyLook(); }
 function dirTopHTML(){ const [ic,mv,hero]=MOVIE_KEYS[ccDir.k]; return '<div class="item" style="display:block"><b>🎬 Director: dress '+hero+' for '+ic+' '+mv+'</b><div class="fx">The story still changes the costume where it needs to.</div></div>'+
   '<div class="ccl">Weapon</div><div class="chips">'+Object.entries(DIR_WEAPONS).map(([v,l])=>'<div class="chip'+(ccDir.weapon===v?' on':'')+'" data-dw="'+v+'">'+l+'</div>').join('')+'</div>'+
-  '<div class="ccl">Quick looks</div><div class="chips"><div class="chip" data-dq="suggest">↺ Back to the suggestion</div><div class="chip" data-dq="six">🛡️ Viking 6-pack</div><div class="chip" data-dq="mine">🙂 My own character</div></div>'; }
+  '<div class="ccl">Quick looks</div><div class="chips"><div class="chip" data-dq="suggest">↺ Back to the suggestion</div><div class="chip" data-dq="mine">🙂 My own character</div></div>'; }
 function dirTopBind(){ const B2=$('ccBody'); B2.querySelectorAll('[data-dw]').forEach(el=>onClick(el,()=>{ ccDir.weapon=el.dataset.dw; ccRender(); }));
   B2.querySelectorAll('[data-dq]').forEach(el=>onClick(el,()=>{ const q=el.dataset.dq; look=q==='six'?vikingSix():q==='mine'?cleanLook(ccDir.was):movieSuggest(ccDir.k).look; applyLook(); ccRender(); })); }
 function dirClose(){ const D=ccDir; dmCfg.costumes[D.k]={look:cleanLook(look),weapon:D.weapon}; look=D.was; ccDir=null; applyLook(); saveDemo(); $('ccDone').textContent='✔ Done'; $('ccHead').textContent='🎨 Make your character'; toast('🎬 '+MOVIE_KEYS[D.k][2]+'\'s costume is saved for this playlist.'); }
