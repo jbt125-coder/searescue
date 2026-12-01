@@ -13630,7 +13630,7 @@ function srMissionControl(){ const C=srCareer(); if(C.step==='m1_call')return sr
   if(document.pointerLockElement)document.exitPointerLock(); paused=true;
   // the missions go in order: each one opens when the one before it is done
   const R=srReefC(), done=[!!(C.m1&&C.m1.done),R.s1==='done',R.s2==='done',srDolC().s==='done',srTurC().s==='done'], st=(i,side,key)=>!C.license?'🔒 Needs license':done[i]?'✅ Done':i>0&&!done[i-1]?'🔒 After '+SR_MISSIONS[i-1]:C.side===side?'In progress':key;
-  const ms=[['🐋',SR_MISSIONS[0],'Boat-strike rescue in the seagrass lagoon.',done[0]?'✅ Done':C.license?'In progress':'🔒 Needs license'],
+  const ms=[['🚤',SR_MISSIONS[0],'Boat-strike rescue in the seagrass lagoon.',done[0]?'✅ Done':C.license?'In progress':'🔒 Needs license'],
     ['🤿',SR_MISSIONS[1],'Collect 2 samples of each coral color and photograph 6 reef animals, then set up the recovery tanks.',st(1,'reef1','start1')],
     ['🪸',SR_MISSIONS[2],'Microscope, healthy fragments, outplanting on a damaged reef, and watching it recover.',st(2,'reef2','start2')],
     ['🐬',SR_MISSIONS[3],'A dolphin on the beach: identify it, protect it, keep it alive, then rehab with an echolocation test and release.',st(3,'dolphin','start3')],
