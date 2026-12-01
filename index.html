@@ -4550,9 +4550,10 @@ function drawSwirls(dt){ swirlT+=dt; for(const k in portalSwirl){ const S=portal
     x.globalCompositeOperation='source-over'; x.fillStyle=gr; x.fillRect(0,0,64,64); x.strokeStyle='rgba(255,255,255,0.55)'; x.lineWidth=3;
     for(let a=0;a<4;a++){ x.beginPath(); for(let s=0;s<40;s++){ const ang=swirlT*2.4+a*Math.PI/2+s*0.16, rr=s*0.8; const px=32+Math.cos(ang)*rr, py=32+Math.sin(ang)*rr; s?x.lineTo(px,py):x.moveTo(px,py); } x.stroke(); }
     S.t.needsUpdate=true; } }
-function labelSprite(text){ const c=document.createElement('canvas'); c.width=256; c.height=64; const x=c.getContext('2d'); x.font='bold 30px sans-serif'; x.textAlign='center'; x.textBaseline='middle';
-  x.fillStyle='rgba(10,12,20,0.6)'; x.fillRect(8,10,240,44); x.fillStyle='#fff'; x.fillText(text,128,33);
-  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true})); sp.scale.set(2.6,0.65,1); return sp; }
+function labelSprite(text){ const c=document.createElement('canvas'); let x=c.getContext('2d'); x.font='bold 30px sans-serif'; const tw=Math.ceil(x.measureText(text).width), W2=Math.max(256,tw+40); // the label grows to fit its words, so long names aren't cut off
+  c.width=W2; c.height=64; x=c.getContext('2d'); x.font='bold 30px sans-serif'; x.textAlign='center'; x.textBaseline='middle';
+  x.fillStyle='rgba(10,12,20,0.6)'; x.fillRect(8,10,W2-16,44); x.fillStyle='#fff'; x.fillText(text,W2/2,33);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true})); sp.scale.set(2.6*W2/256,0.65,1); return sp; }
 function refreshPortals(){ for(const m of portalMeshes){ scene.remove(m); if(m.isSprite){ m.material.map.dispose(); m.material.dispose(); } else m.geometry.dispose(); } portalMeshes=[];
   clearSaplings(); for(let i=0;i<N;i++){ if(world[i]===ID.sapling){ addSapling(ix_(i),iy_(i),iz_(i),SEED_KINDS[meta[i]]||'oak'); continue; } // saplings keep growing after a reload
     if(world[i]!==ID.pgate)continue; const x=ix_(i), y=iy_(i), z=iz_(i), m=meta[i], alongX=(m&1)===0, ax=alongX?1:0, az=alongX?0:1;
@@ -5565,6 +5566,7 @@ function update(dt){
   armR.rotation.z=0; animRig(rig,dt,hs);
   if(srK&&srK.ride)srRiderPose(); // sitting on the wave runner, or standing at the boat's helm
   if(srDemo&&!srDemo.boot)srDemoPose(dt);
+  srSwimPose(dt,hs); // stretched out flat while swimming
   head.rotation.x=pitch*0.7; model.visible=camMode===3;
   fpHolder.visible=camMode===1; fpHolder.rotation.x=-sw*1.1; fpHolder.position.y=-0.36+Math.sin(walkPhase)*0.015*amp;
 
@@ -13193,7 +13195,7 @@ function buildStationLife(){ clearStationLife(); if(srCarveRoute()>0){ for(let z
   K.beacon=srBeacon(root); K.beacon.visible=false;
   K.marks=[]; for(let k=0;k<SR_ROUTE.length-1;k++){ const [ax,az]=SR_ROUTE[k], [bx,bz]=SR_ROUTE[k+1], L=Math.hypot(bx-ax,bz-az), nx=-(bz-az)/L, nz=(bx-ax)/L; for(let u=k?6:2;u<L;u+=7){ const cx=ax+(bx-ax)*u/L, cz=az+(bz-az)*u/L; // red on the right going in from the sea ("red right returning"), green on the left
       for(const s of [-1,1]){ const g=grp(root,cx+nx*s*3.6,0,cz+nz*s*3.6), red=s>0, c=red?0xd8202a:0x1a9a3a; mcyl(g,0.35,0.45,0.9,mm(c),0,0.3,0,10); const top=new THREE.Mesh(red?new THREE.ConeGeometry(0.32,0.7,10):new THREE.CylinderGeometry(0.3,0.3,0.6,10),mm(c)); top.position.y=1.05; g.add(top); const lamp=msph(g,0.09,new THREE.MeshBasicMaterial({color:red?0xff5050:0x50ff70}),0,1.5,0); K.marks.push({g,lamp,ph:Math.random()*6}); } } }
-  srSeaBuild(K); srReefLifeBuild(K); srNurseryBuild(K); srRackBuild(K); srPoolLifeBuild(K); srDolSync(); srSiteSync(); srSiteLifeBuild(); srCareerWorld(K); dressHero(); }
+  srSeaBuild(K); srReefLifeBuild(K); srNurseryBuild(K); srRackBuild(K); srPoolLifeBuild(K); srVetClinicBuild(K); srDolSync(); srSiteSync(); srSiteLifeBuild(); srCareerWorld(K); dressHero(); }
 function clearStationLife(){ const K=srK; if(!K)return; if(K.ride)srHopOff(true); document.body.classList.remove('srboat'); K.cam=null; srCareerWorldClear(K); scene.remove(K.root); K.root.traverse(o=>{ if(o.geometry)o.geometry.dispose(); if(o.material)for(const m of [].concat(o.material))if(m.userData.own||o.isSprite){ if(m.map)m.map.dispose(); m.dispose(); } }); srK=null; srHud(false); scene.fog.near=60; scene.fog.far=150; dressHero(); srSnorkelSync(); }
 
 // --- the sea: seagrass meadows, fish schools, dolphins, turtles, a nurse shark, stingrays, pelicans and manatees
@@ -13556,6 +13558,7 @@ function srAction(){ const K=srK; if(!K||!onStation()||demo||srDlg||K.cam||K.res
   if(!K.help){ const B=K.boat, J=K.jet;
     if(Math.hypot(pl.p[0]-B.x,pl.p[2]-B.z)<3.6)return {label:'🚤 Board R/V Tethys',fn:()=>{ if(!C.license){ srSay([['leo','Ahoy! Only licensed scientists can take R/V Tethys out. Finish your training with Dr. Reyes first, and she\'s all yours.']]); return; } srBoard(B); }};
     if(J.g.visible&&Math.hypot(pl.p[0]-J.x,pl.p[2]-J.z)<2.8)return {label:'🌊 Ride the wave runner',fn:()=>{ if(!C.jetOK){ srSay([['leo','Hey! Ask me first before you take the wave runner.']]); return; } srBoard(J); }}; }
+  if(K.pole&&K.pole.visible&&Math.hypot(pl.p[0]-SR_POLE[0],pl.p[2]-SR_POLE[1])<2.2&&Math.abs(pl.p[1]-SR.G)<2)return {label:'🎣 Pick up the fishing pole',fn:srPoleTake};
   { const r=srDolAction(); if(r)return r; }
   { const f=srFeedAction(); if(f)return f; }
   if(srNear(SR_RACK,2.6))return {label:'🤿 '+(C.wetsuit?'Wetsuits (change or take off)':'Choose a wetsuit'),fn:srSuitPick};
@@ -14069,6 +14072,42 @@ function srDemoPose(dt){ const D=srDemo; if(!D)return; if(D.swim){ const k=perfo
 function srDemoStop(){ const D=srDemo; if(!D)return; srDemo=null; window.removeEventListener('keydown',D.stopFn,true); window.removeEventListener('pointerdown',D.stopFn,true); const K=srK, C=srCareer();
   if(D.i>=0&&SR_DEMO[D.i].end)SR_DEMO[D.i].end(D); if(K){ K.cam=null; if(K.pool&&K.pool.demoMan){ K.root.remove(K.pool.demoMan.o.g); K.pool.demoMan=null; } srNurserySync(); }
   pl.p=D.save.p; yaw=D.save.yaw; pitch=D.save.pitch; camMode=D.save.cam; C.clock=D.save.clock; model.rotation.set(0,yaw,0,'XYZ'); $('tint').style.opacity=0; document.body.classList.remove('srdemo'); srCardEl.classList.remove('on'); dressHero(); showTitle(); }
+
+// ================= DR. OKAFOR'S VET CLINIC: THE EQUIPMENT INSIDE, AND A FISHING POLE TO TAKE =================
+const SR_POLE=[44.2,165.8];
+function srVetClinicBuild(K){ const G=SR.G, g=grp(K.root,0,0,0), steel=mm(0xc8ccd2), dk=mm(0x5a6068), wh=mm(0xf4f4f0), blue=mm(0x2a8ad8), add=(...a)=>mb(g,...a);
+  // the examination table: a steel top on a pedestal with a padded mat, and a surgical lamp above
+  add(2.4,0.1,1.1,steel,51,G+0.95,163.5); add(2.2,0.06,0.95,blue,51,G+1.03,163.5); mcyl(g,0.12,0.25,0.9,dk,51,G+0.45,163.5,10); mb(g,1.0,0.05,0.7,dk,51,G+0.03,163.5);
+  mcyl(g,0.04,0.04,1.6,dk,51,G+3.6,163.5,6); const lamp=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.4,0.18,16),new THREE.MeshBasicMaterial({color:0xfff6d8})); lamp.position.set(51,G+2.75,163.5); g.add(lamp); mcyl(g,0.6,0.6,0.08,dk,51,G+2.88,163.5,16);
+  // a second, smaller table for turtles and birds
+  add(1.4,0.1,0.9,steel,54.5,G+0.85,166.2); for(const [a,b] of [[-0.6,-0.35],[0.6,-0.35],[-0.6,0.35],[0.6,0.35]])add(0.06,0.85,0.06,dk,54.5+a,G+0.42,166.2+b);
+  // the counter along the east wall: cabinets, a sink, a microscope and a centrifuge
+  add(0.9,0.95,6.4,wh,58.5,G+0.48,163.2); add(1.0,0.06,6.5,mm(0x3a4a5a),58.5,G+0.98,163.2); for(let z=160.5;z<166;z+=1.3)add(0.02,0.7,1.1,mm(0xd8dce0),58.04,G+0.48,z);
+  add(0.6,0.12,0.8,steel,58.5,G+0.96,161); mb(g,0.05,0.4,0.05,steel,58.85,G+1.2,161); mb(g,0.3,0.05,0.05,steel,58.7,G+1.4,161);
+  { const m=grp(g,58.5,G+1.01,163.3); mb(m,0.3,0.05,0.25,dk,0,0.03,0); mb(m,0.06,0.45,0.06,dk,0.08,0.25,0); const tube=mb(m,0.08,0.35,0.08,mm(0x2a2a2a),-0.02,0.45,0); tube.rotation.z=0.4; mb(m,0.2,0.04,0.2,steel,-0.02,0.18,0); } // a microscope
+  mcyl(g,0.2,0.22,0.25,wh,58.5,G+1.13,165.3,12); mcyl(g,0.18,0.18,0.03,mm(0x7fe3cf),58.5,G+1.27,165.3,12); // a centrifuge for blood samples
+  // the medicine cabinet on the west wall, with bottles behind glass
+  add(0.5,1.6,2.4,wh,43.4,G+1.7,162.5); add(0.02,1.4,2.2,new THREE.MeshLambertMaterial({color:0xcff0ff,transparent:true,opacity:0.35}),43.67,G+1.7,162.5); for(let r=0;r<3;r++){ add(0.4,0.03,2.2,dk,43.45,G+1.15+r*0.45,162.5); for(let i=0;i<6;i++)mcyl(g,0.06,0.06,0.2,mm([0xd84a3a,0x3a8ad8,0xf2c218,0x5ab83a,0xffffff,0xa050e6][(i+r)%6]),43.45,G+1.28+r*0.45,161.6+i*0.36,8); }
+  // an X-ray light box on the back wall, showing a sea turtle
+  { const xr=textPlane([''],2.4,1.5,{bg:'#0a1420',draw:(c,w,h)=>{ c.strokeStyle='#cfe8ff'; c.lineWidth=6; c.beginPath(); c.ellipse(w/2,h/2,w*0.28,h*0.32,0,0,7); c.stroke(); c.lineWidth=3; for(let i=-2;i<=2;i++){ c.beginPath(); c.moveTo(w/2+i*w*0.08,h*0.22); c.lineTo(w/2+i*w*0.08,h*0.78); c.stroke(); } for(const [sx,sy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){ c.beginPath(); c.moveTo(w/2+sx*w*0.2,h/2+sy*h*0.2); c.lineTo(w/2+sx*w*0.38,h/2+sy*h*0.38); c.stroke(); } c.beginPath(); c.arc(w/2,h*0.1,h*0.07,0,7); c.stroke(); c.fillStyle='#ffd84a'; c.font='bold 22px sans-serif'; c.fillText('GREEN TURTLE · X-RAY',w*0.05,h*0.95); }}); xr.position.set(48,G+2.1,167.45); xr.rotation.y=Math.PI; g.add(xr); }
+  // an IV stand with a fluid bag, a scale for weighing animals, and a fridge
+  mcyl(g,0.02,0.02,2.1,steel,52.9,G+1.05,162.2,6); mb(g,0.5,0.03,0.5,dk,52.9,G+0.02,162.2); mb(g,0.18,0.3,0.06,new THREE.MeshLambertMaterial({color:0xd8f0ff,transparent:true,opacity:0.7}),52.9,G+1.85,162.2);
+  add(1.6,0.12,1.2,steel,46.2,G+0.06,160.6); add(0.4,0.3,0.1,dk,46.2,G+0.6,160.0); const scr=textPlane(['32.4 kg'],0.36,0.16,{bg:'#0a2a1a',fg:'#7fffa0'}); scr.position.set(46.2,G+0.62,159.94); scr.rotation.y=Math.PI; g.add(scr); mb(g,0.05,0.5,0.05,dk,46.2,G+0.35,160.0);
+  add(0.9,1.8,0.8,wh,44,G+0.9,166.9); add(0.04,0.4,0.04,dk,44.4,G+1.2,166.48);
+  { const l=labelSprite('🩺 Exam room'); l.position.set(51,G+3.6,163.5); l.scale.multiplyScalar(0.7); g.add(l); }
+  // the fishing pole, leaning in the corner by the door
+  K.pole=grp(g,SR_POLE[0],G,SR_POLE[1]); { const r=mcyl(K.pole,0.03,0.045,2.2,mm(0x6b4a2a),0,1.1,0,6); r.rotation.z=0.18; mb(K.pole,0.14,0.14,0.08,mm(0x9aa0a8),-0.06,0.5,0); const l=labelSprite('🎣 Fishing pole'); l.position.set(0,2.5,0); l.scale.multiplyScalar(0.6); K.pole.add(l); }
+  srPoleSync(); }
+function srPoleSync(){ const K=srK; if(K&&K.pole)K.pole.visible=!owned.includes('pole'); }
+function srPoleTake(){ if(!owned.includes('pole'))owned.push('pole'); weapon='pole'; refreshWeapon(); updateHUD(); queueSave(); saveNow(); srPoleSync(); srSfx('ding');
+  srToastBig('🎣 You picked up the fishing pole! It\'s in your gear now. Cast from the dock or a boat: '+(IS_TOUCH?'tap ⛏ Hit to cast, and again to reel in when the bobber dips.':'click to cast, and click again to reel in when the bobber dips.')+' Switch gear with the weapon button.',6500); }
+// --- swimming flat: in deep water the hero stretches out level and kicks, like a real swimmer (any world)
+let srSwimF=0;
+function srSwimPose(dt,hs){ const can=!drive&&!(typeof riding==='function'&&riding())&&!(srK&&(srK.ride||srK.cam))&&!srDemo&&!fly&&!dead&&!demo;
+  const body=can&&inWater(pl.p[0],pl.p[1]+1.0,pl.p[2])&&inWater(pl.p[0],pl.p[1]+0.35,pl.p[2])&&!pl.onGround, under=get(Math.floor(pl.p[0]),Math.floor(pl.p[1]+EYE),Math.floor(pl.p[2]))===ID.water;
+  const want=body&&(hs>0.6||under)?1:0; srSwimF+=(want-srSwimF)*Math.min(1,dt*5); if(srSwimF<0.01&&!want){ if(srSwimF!==0){ srSwimF=0; model.rotation.x=0; } return; }
+  const f=srSwimF, k=performance.now()/1000, kick=0.35+Math.min(1,hs/3)*0.3; model.rotation.order='YXZ'; model.rotation.x=-1.35*f; model.position.x+=Math.sin(yaw)*0.8*f; model.position.z+=Math.cos(yaw)*0.8*f; model.position.y+=0.85*f;
+  legL.rotation.x=Math.sin(k*8)*kick*f; legR.rotation.x=-Math.sin(k*8)*kick*f; const stroke=hs>0.6?Math.sin(k*3):0; armL.rotation.set((0.4+stroke*0.6)*f,0,-0.15*f); armR.rotation.set((0.4-stroke*0.6)*f,0,0.15*f); }
 
 // ================= THE NOTEBOOK AND CAREER PAGE =================
 function srOpenBook(tab){ if(document.pointerLockElement)document.exitPointerLock(); paused=true; const C=srCareer(); tab=tab||'career';
