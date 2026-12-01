@@ -13187,7 +13187,7 @@ function buildStationLife(){ clearStationLife(); if(srCarveRoute()>0){ for(let z
   K.reyes=srNpc(root,'reyes',SR.reyes[0],SR.reyes[1],-Math.PI/2,'Dr. Marina Reyes'); K.npcs.push(K.reyes);
   K.leo=srNpc(root,'leo',SR.captain[0],SR.captain[1],Math.PI/2,'Captain Leo'); K.npcs.push(K.leo);
   K.okafor=srNpc(root,'okafor',SR.vet[0],SR.vet[1],0,'Dr. Sam Okafor (vet)'); K.npcs.push(K.okafor);
-  for(const [key,pts,name] of [['tech1',[[30,110],[40,112],[50,108],[38,118]],'Priya (lab tech)'],['tech2',[[46,140],[56,136],[34,152],[44,132]],'Marcus (aquarist)']]){ const a=srNpc(root,key,pts[0][0],pts[0][1],0,name); a.path=pts; a.pi=0; a.wait=2; K.techs.push(a); K.npcs.push(a); }
+  for(const [key,pts,name] of [['tech1',[[30,110],[40,112],[50,108],[38,118]],'Priya (lab tech)'],['tech2',[[40,135.5],[63.5,135.5],[63.5,154.5],[40,155.5],[25.5,154],[25.5,135.5]],'Marcus (aquarist)']]){ const a=srNpc(root,key,pts[0][0],pts[0][1],0,name); a.path=pts; a.pi=0; a.wait=2; K.techs.push(a); K.npcs.push(a); }
   // the research boat
   srCraftsInit(K);
   K.beacon=srBeacon(root); K.beacon.visible=false;
