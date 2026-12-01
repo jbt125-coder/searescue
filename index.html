@@ -1757,7 +1757,7 @@ if(!IS_TOUCH){
 // and every portal block at the very end
 function order(){ const ids=B.filter(b=>b&&!b.hidden).map(b=>b.id), isP=id=>!!B[id].portal, out=[];
   for(const id of ids){ if(isP(id)||id===ID.seaweed_sand)continue; out.push(id); if(id===ID.sand)out.push(ID.seaweed_sand); }
-  return out.concat(ids.filter(isP)); }
+  return out.concat(ids.filter(isP)).filter(id=>!(slots[id]&&slots[id].style.display==='none')); } // (portal blocks for worlds you haven't unlocked are hidden)
 function iconFor(b){
   const c=document.createElement('canvas'); c.width=c.height=40; const x=c.getContext('2d'); x.imageSmoothingEnabled=false;
   const draw=(tile,O,u,v,dark)=>{ x.setTransform(u[0]/T,u[1]/T,v[0]/T,v[1]/T,O[0],O[1]);
@@ -1983,7 +1983,7 @@ function openNewGame(fromTitle){
 // ================= GAME MODES =================
 function clearEntities(){ if(titleOn)hideTitle(); clearRanchLife(); clearDragLife(); clearMansionLife(); clearOdyLife(); clearStationLife(); odStage=null; clearMxLife(); clearBrLife(); clearElfLife(); clearWfLife(); clearRjLife(); clearRkLife(); clearPetShopLife(); petsClear(); fishClear(); if(drive&&freeVehicles.includes(drive))exitVehicle(true,true); for(const v of freeVehicles.slice())removeVehicle(v); clearApples(); for(const m of mobs.slice())removeMob(m); for(const c of drops)scene.remove(c.m); drops.length=0;
   for(const sh of shots.slice())freeShot(sh); if(boom){ scene.remove(boom.mesh); boom=null; refreshHeld(); } }
-function applyMode(){ merchant.g.visible=place==='survival'; flintPlace(); $('coins').style.display=''; scene.background.setHex(SKY); scene.fog.color.setHex(SKY); for(const c of clouds)c.visible=true;
+function applyMode(){ if(typeof srHotbarSync==='function')srHotbarSync(); merchant.g.visible=place==='survival'; flintPlace(); $('coins').style.display=''; scene.background.setHex(SKY); scene.fog.color.setHex(SKY); for(const c of clouds)c.visible=true;
   lastOffer=Math.floor(coins/5); lastCoins=-1; updateHUD(); refreshArrowBtn();
   viewF=-1; updateViewRange(0); applyPlaceSky(); if(typeof ranchK!=='undefined')dressHero(); if(typeof petsWorldEnter==='function'&&!demo)petsWorldEnter(); }
 function loadKit(){ try{ const k=JSON.parse(localStorage.getItem(KIT_KEY)||'null'); if(k){ const o=cleanOwned(k.owned); return {coins:k.coins|0,owned:o,weapon:o.includes(k.weapon)?k.weapon:'fists',arrows:cleanArrows(k.arrows)}; } }catch(e){}
@@ -13420,7 +13420,7 @@ function srSfx(k){ if(!AC||!sfxOn)return; try{ SR_SFX[k](1); }catch(e){} }
 const SR_KEY='searescue_career';
 let srC=null;
 function srCareer(){ if(srC)return srC; let s=null; try{ s=JSON.parse(localStorage.getItem(SR_KEY)||'null'); }catch(e){} srC=Object.assign({v:1,clock:0,step:'intro',labs:{},exam:{},license:false,name:'',rc:0,xp:0,certs:[],notes:{},m1:{},survey:{},gear:['notebook','snorkel','radio']},s||{}); return srC; }
-function srSave(){ try{ localStorage.setItem(SR_KEY,JSON.stringify(srCareer())); }catch(e){} }
+function srSave(){ try{ localStorage.setItem(SR_KEY,JSON.stringify(srCareer())); }catch(e){} srHotbarSync(); }
 function srReset(){ srC=null; try{ localStorage.removeItem(SR_KEY); }catch(e){} }
 const SR_RANKS=[[0,'Intern'],[150,'Research Assistant'],[400,'Marine Scientist'],[800,'Field Scientist'],[1400,'Senior Field Scientist']];
 function srRank(){ const x=srCareer().xp; let r=SR_RANKS[0][1]; for(const [a,n] of SR_RANKS)if(x>=a)r=n; return r; }
@@ -13941,6 +13941,9 @@ function srUnlocked(k){ const v=SR_VACATIONS.find(q=>q[0]===k); return !!(v&&v[4
 function srVacEarned(){ return SR_VACATIONS.filter(v=>v[4]()).length; }
 function srVacUsed(){ const V=srCareer().vac||{}; return Object.values(V).reduce((a,b)=>a+(b|0),0); }
 function srVacLeft(){ return Math.max(0,srVacEarned()-srVacUsed()); }
+// portal blocks only show in the bottom bar once their world is unlocked (the station's own portal always shows)
+function srHotbarSync(){ if(typeof slots==='undefined')return; let hidSel=false; for(const id in slots){ const b=B[id]; if(!b||!b.portal)continue; const show=b.portal==='station'||srUnlocked(b.portal); const want=show?'':'none'; if(slots[id].style.display!==want)slots[id].style.display=want; if(!show&&+id===sel)hidSel=true; }
+  if(hidSel){ const l=order(); if(l.length)select(l[0],false); } }
 function srAllowed(k){ k=String(k||'').split('/')[0]; if(k==='station')return true; return srUnlocked(k)&&srCareer().onVac===k; }
 function srLockedMsg(k){ const v=SR_VACATIONS.find(q=>q[0]===String(k).split('/')[0]); srToastBig(v&&srUnlocked(v[0])?'🏖️ '+v[2]+' is unlocked, but you need a vacation to go. '+(srVacLeft()?'Pick it at 📡 Mission Control.':'Finish another mission to earn one!'):v?'🔒 '+v[2]+' is a vacation you earn: '+v[3].replace(/^Finish/,'finish')+' first.':'🔒 That world is locked for now. Keep working at the station: finishing missions earns vacations!',4500); }
 function srVacationGo(k){ const C=srCareer(); if(!srUnlocked(k)||srVacLeft()<1)return srLockedMsg(k); C.vac=C.vac||{}; C.vac[k]=(C.vac[k]||0)+1; C.onVac=k; srSave(); closeMenu(); goCity(k,false); }
@@ -14336,9 +14339,9 @@ function startStation(fresh){ const kit=mode==='survival'?{coins,owned:owned.sli
   mode='survival'; if(fresh||!loadPlace('station')){ newPlace('station',null); yaw=Math.PI/2; pitch=-0.1; }
   coins=kit.coins; owned=kit.owned; weapon=kit.weapon; arrows=cleanArrows(kit.arrows); hp=MAXHP; refreshWeapon(); updateHUD(); if(hadSave||fresh)saveNow(); hadSave=true;
   if(titleOn)hideTitle(); applyMode(); closeMenu(); }
-window.__sr={get K(){return srK;},career:()=>srCareer(),step:s=>srStep(s),labOpen:(k,e)=>srLabOpen(k,e),get L(){return srL;},action:()=>srAction(),startStation,srTideSet,srTideAt,srHours,srDrift,srField,srRho,SR,get dlg(){return srDlg;},dlgNext:()=>srDlgNext(),reset:()=>srReset(),ceremony:()=>srCeremony(),exam:()=>srExamStart(),survey:()=>srSurveyStart(),open:k=>srOpenBook(k), allowed:k=>srAllowed(k), vacGo:k=>srVacationGo(k), mc:()=>srMissionControl(), get place(){return place;}, suitPick:()=>srSuitPick(), reef:()=>srReefC(), reefStart:n=>srReefStart(n), get target(){return target;},get tileCount(){return tileCount;}};
+window.__sr={get K(){return srK;},career:()=>srCareer(),step:s=>srStep(s),labOpen:(k,e)=>srLabOpen(k,e),get L(){return srL;},action:()=>srAction(),startStation,srTideSet,srTideAt,srHours,srDrift,srField,srRho,SR,get dlg(){return srDlg;},dlgNext:()=>srDlgNext(),reset:()=>srReset(),ceremony:()=>srCeremony(),exam:()=>srExamStart(),survey:()=>srSurveyStart(),open:k=>srOpenBook(k), hotbar:()=>[...document.querySelectorAll('#hotbar .slot')].filter(s=>s.style.display!=='none').length, allowed:k=>srAllowed(k), vacGo:k=>srVacationGo(k), mc:()=>srMissionControl(), get place(){return place;}, suitPick:()=>srSuitPick(), reef:()=>srReefC(), reefStart:n=>srReefStart(n), get target(){return target;},get tileCount(){return tileCount;}};
 // ================= END OF SEA RESCUE =================
-petsLoad(); fishBagLoad(); hadSave=loadCurrent(); if(hadSave&&!srAllowed(place)){ hadSave=true; startStation(false); } if(!hadSave) startStation();
+srHotbarSync(); petsLoad(); fishBagLoad(); hadSave=loadCurrent(); if(hadSave&&!srAllowed(place)){ hadSave=true; startStation(false); } if(!hadSave) startStation();
 $('bCam').textContent=camMode===1?'👁 1st':'👁 3rd'; $('bCam').classList.toggle('on',camMode===3);
 $('bFly').classList.toggle('on',fly); document.body.classList.toggle('fly',fly);
 showTitle();
