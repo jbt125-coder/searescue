@@ -28,3 +28,11 @@ Three.js loads from cdnjs. Test in Playwright and check `window.__sr`, the test 
 ## Survival World
 
 Coral Reef Restoration unlocks Survival for good (no vacation needed). If the player is defeated there, `C.survLock` records how many missions were done and Survival stays locked until one more is finished (`srSurvLocked`). Survival has its own kit (`searescue_kit_survival`): its coins and weapons never leave it, and Flint's weapons (`SR_SURV_W`) are stripped from the station-side kit. Crossing between the two sides goes through `kitFor(dest)`.
+
+## Spanish (Español)
+
+⚙️ Settings has an English / Español switch. It is saved in `localStorage['searescue_lang']`, and switching reloads the page.
+- Every piece of station text goes through `srT('English text')`, which looks it up in the `SR_ES` dictionary near the top of the script. A string with no entry shows in English, so nothing breaks.
+- **When you add or change text at the station**, wrap the literal in `srT(...)` and add the same English string with its Spanish translation to `SR_ES`. Strings are translated piece by piece, so keep each literal a whole phrase where you can, and never build plurals by adding `'s'`.
+- Don't compare or parse displayed text in code (`includes`, `startsWith`, regexes): compare keys or numbers instead, because the text may be Spanish.
+- Buttons written straight into the page are translated in `srLangDom()`. The vacation worlds stay in English.
