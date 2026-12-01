@@ -1806,9 +1806,10 @@ function openSettings(){ if(document.pointerLockElement)document.exitPointerLock
   $('mbox').innerHTML='<h2>⚙️ Settings</h2>'+
     '<div class="item"><div class="ic">'+(sfxOn?'🔔':'🔕')+'</div><div class="tx"><b>Sound effects</b><div class="fx">Game sounds like digging, splashes, arrows and pops.</div></div><button class="ibtn'+(sfxOn?'':' gray')+'" id="gSfx">'+(sfxOn?'ON':'OFF')+'</button></div>'+
     '<div class="item"><div class="ic">🎵</div><div class="tx"><b>Music while you play</b><div class="fx">Plays the song picked in 🎬 Demo Mode'+(mus.src==='none'?' (none is picked yet)':'')+'.</div></div><button class="ibtn'+(mus.game?'':' gray')+'" id="gMus">'+(mus.game?'ON':'OFF')+'</button></div>'+
+    (typeof srTeacherHTML==='function'?srTeacherHTML():'')+
     (titleOn?'':'<div class="item"><div class="ic">🛍️</div><div class="tx"><b>Flint\'s Shop</b><div class="fx">Buy and equip weapons, special arrows and healing, from any world. Tip: tap the weapon button to switch weapons you own.</div></div><button class="ibtn" id="gShop">Open</button></div>')+
     '<div class="row"><button class="mbtn" id="gBack">'+(titleOn?'Back':'Back to the game')+'</button></div>';
-  $('modal').style.display='flex'; if($('gShop'))tap($('gShop'),openShop);
+  $('modal').style.display='flex'; if($('gShop'))tap($('gShop'),openShop); if(typeof srTeacherBind==='function')srTeacherBind();
   tap($('gBack'),()=>{ if(titleOn)$('modal').style.display='none'; else closeMenu(); });
   tapUp($('gMus'),()=>{ mus.game=!mus.game; saveMus(); if(!titleOn){ if(mus.game&&mus.src!=='none')musicPlay(); else musicStop(); } openSettings(); });
   tapUp($('gSfx'),()=>{ sfxOn=!sfxOn; try{ localStorage.setItem(SFX_KEY,sfxOn?'1':'0'); }catch(e){} openSettings(); if(sfxOn){ audioInit(); sfx('coin'); } }); }
@@ -1914,10 +1915,10 @@ const MODE_NAME={survival:'🌍 Survival'};
 const SLOT_KEY=(md,i)=>'searescue_slot_'+md+'_'+i;
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function readSlot(md,i){ try{ const r=JSON.parse(localStorage.getItem(SLOT_KEY(md,i))||'null'); return r&&validSave(r.data)?r:null; }catch(e){ return null; } }
-function writeSlot(i,name){ const rec={name:(name||'').trim()||defaultName(),time:Date.now(),mode,data:snapshot()};
+function writeSlot(i,name){ const rec={name:(name||'').trim()||defaultName(),time:Date.now(),mode,data:srFullSave()};
   try{ localStorage.setItem(SLOT_KEY(mode,i),JSON.stringify(rec)); toast('💾 Saved "'+rec.name+'" in slot '+(i+1)); return true; }
   catch(e){ toast('Not enough space on this device. Replace a slot or save to a file instead.'); return false; } }
-function defaultName(){ const d=new Date(); return 'My world '+(d.getMonth()+1)+'-'+d.getDate(); }
+function defaultName(){ const d=new Date(); return 'Sea Rescue '+(d.getMonth()+1)+'-'+d.getDate(); }
 let saveName='';
 async function exportGame(data,name){
   const fn=((name||'').replace(/[^\w\- ]+/g,'').trim()||'searescue')+'.json';
@@ -1935,13 +1936,13 @@ async function exportGame(data,name){
 const fileIn=document.createElement('input'); fileIn.type='file'; fileIn.accept='.json,application/json'; fileIn.style.display='none'; document.body.appendChild(fileIn);
 fileIn.addEventListener('change',()=>{ const f=fileIn.files&&fileIn.files[0]; fileIn.value=''; if(!f)return;
   f.text().then(t=>{ let d=null; try{ d=JSON.parse(t); }catch(e){} if(d&&d.data&&validSave(d.data))d=d.data;
-    if(!validSave(d)){ toast('That file isn\'t a Blockstar Survival game.'); return; }
-    applySnapshot(d); saveNow(); closeMenu(); toast('📂 Loaded '+f.name); }); });
+    if(!validSave(d)){ toast('That file isn\'t a Sea Rescue game.'); return; }
+    srFullLoad(d); applySnapshot(d); saveNow(); closeMenu(); toast('📂 Loaded '+f.name); }); });
 const onClick=(el,fn)=>el.addEventListener('click',e=>{ e.preventDefault(); audioInit(); fn(); });
 function openSaves(tab){
   tab=tab||mode; if(document.pointerLockElement)document.exitPointerLock(); paused=true;
   if(!saveName)saveName=defaultName();
-  let h='<h2>💾 Save &amp; Load</h2><div class="say">You are playing <b>'+MODE_NAME[mode]+'</b>. Save it in a slot or to a file, or load an older game.</div>'+
+  let h='<h2>💾 Save &amp; Load</h2><div class="say">Save your game in a slot or to a file, or load an older game. Your <b>whole career</b> comes along: missions, certifications, notebook, photos and the world you\'re in.</div>'+
     '<div class="fld">Save name<input id="sName" maxlength="40" value="'+esc(saveName)+'"></div>'+
     '';
   const recs=[];
@@ -1958,9 +1959,9 @@ function openSaves(tab){
     if(r&&!confirm('Replace "'+r.name+'" in slot '+(i+1)+'?'))return; if(writeSlot(i,saveName))openSaves(tab); }));
   $('mbox').querySelectorAll('[data-load]').forEach(b=>onClick(b,()=>{ const r=recs[+b.dataset.load];
     if(!confirm('Load "'+r.name+'"? The game you are playing now will be replaced, so save it first if you want to keep it.'))return;
-    applySnapshot(r.data); saveNow(); closeMenu(); toast('📂 Loaded "'+r.name+'"'); }));
+    srFullLoad(r.data); applySnapshot(r.data); saveNow(); closeMenu(); toast('📂 Loaded "'+r.name+'"'); }));
   $('mbox').querySelectorAll('[data-file]').forEach(b=>onClick(b,()=>{ const r=recs[+b.dataset.file]; exportGame(r.data,r.name); }));
-  onClick($('sExport'),()=>exportGame(snapshot(),saveName)); onClick($('sImport'),()=>fileIn.click()); tap($('sBack'),openMenu);
+  onClick($('sExport'),()=>exportGame(srFullSave(),saveName)); onClick($('sImport'),()=>fileIn.click()); tap($('sBack'),openMenu);
 }
 function openNewGame(fromTitle){
   let h='<h2>🎮 New Game</h2><div class="say">A new game replaces the one you are playing now. <b>Save it first</b> if you want to come back to it.</div>'+
@@ -13660,17 +13661,17 @@ function srNextLine(){ const n=srNextMission(); return n?'Your next mission is '
 function srMissionControl(){ const C=srCareer(); if(C.step==='m1_call')return srRadioCall();
   if(document.pointerLockElement)document.exitPointerLock(); paused=true;
   // the missions go in order: each one opens when the one before it is done
-  const R=srReefC(), done=[!!(C.m1&&C.m1.done),R.s1==='done',R.s2==='done',srDolC().s==='done',srTurC().s==='done'], st=(i,side,key)=>!C.license?'🔒 Needs license':done[i]?'✅ Done':i>0&&!done[i-1]?'🔒 After '+SR_MISSIONS[i-1]:C.side===side?'In progress':key;
-  const ms=[['🚤',SR_MISSIONS[0],'Boat-strike rescue in the seagrass lagoon.',done[0]?'✅ Done':C.license?'In progress':'🔒 Needs license'],
+  const R=srReefC(), done=[!!(C.m1&&C.m1.done),R.s1==='done',R.s2==='done',srDolC().s==='done',srTurC().s==='done'], st=(i,side,key)=>!C.license?'🔒 Needs license':done[i]?'✅ Done':i>0&&!done[i-1]&&!C.teacher?'🔒 After '+SR_MISSIONS[i-1]:C.side===side?'In progress':key; // 👩‍🏫 teacher mode opens every mission
+  const ms=[['🚤',SR_MISSIONS[0],'Boat-strike rescue in the seagrass lagoon.',done[0]?'✅ Done':C.teacher&&!C.step.startsWith('m1_')?'startM1':C.license?'In progress':'🔒 Needs license'],
     ['🤿',SR_MISSIONS[1],'Collect 2 samples of each coral color and photograph 6 reef animals, then set up the recovery tanks.',st(1,'reef1','start1')],
     ['🪸',SR_MISSIONS[2],'Microscope, healthy fragments, outplanting on a damaged reef, and watching it recover.',st(2,'reef2','start2')],
     ['🐬',SR_MISSIONS[3],'A dolphin on the beach: identify it, protect it, keep it alive, then rehab with an echolocation test and release.',st(3,'dolphin','start3')],
-    ['🗑️','Storm Litter Cleanup','⭐ Challenge: a storm blew litter around the station. Find and pick up all 16 pieces before wildlife does.',!C.license||!done[3]?'🔒 After '+SR_MISSIONS[3]:srLitC().s==='done'?'✅ Done':srLitC().s==='on'?'🗑️ '+srLitC().got.filter(Boolean).length+' / 16':'startLit'],
+    ['🗑️','Storm Litter Cleanup','⭐ Challenge: a storm blew litter around the station. Find and pick up all 16 pieces before wildlife does.',!C.license||!done[3]&&!C.teacher?'🔒 After '+SR_MISSIONS[3]:srLitC().s==='done'?'✅ Done':srLitC().s==='on'?'🗑️ '+srLitC().got.filter(Boolean).length+' / 16':'startLit'],
     ['🐢',SR_MISSIONS[4],'A nesting night, a turtle lesson, three rescues with clinic intake and rehab, radio tracking, and the hatchlings\' race to the sea.',st(4,'turtle','start4')],
     ['🦤','The Tangled Pelican','Coming soon','🔒'],['🐟','The Fish Hatchery','Coming soon','🔒']];
-  $('mbox').innerHTML='<h2>📡 Mission Control</h2><div class="say">Calls from boaters, beach patrols and fishermen come in here. Licensed scientists respond.</div>'+ms.map((m,i)=>'<div class="item'+(m[3].startsWith('🔒')?' srLock':'')+'"><div class="ic">'+m[0]+'</div><div class="tx"><b>'+m[1]+'</b><div class="fx">'+m[2]+'</div></div>'+(m[3]==='start1'||m[3]==='start2'||m[3]==='start3'||m[3]==='start4'||m[3]==='startLit'?'<button class="ibtn" id="srMc_'+m[3]+'">Start</button>':'<div style="font-size:12px;font-weight:800;white-space:nowrap">'+m[3]+'</div>')+'</div>').join('')+
+  $('mbox').innerHTML='<h2>📡 Mission Control</h2><div class="say">Calls from boaters, beach patrols and fishermen come in here. Licensed scientists respond.</div>'+(C.teacher?'<div class="say" style="border:2px solid #ffd84a">👩‍🏫 <b>Teacher mode:</b> every mission is open to try, in any order. Vacations are still earned only by finishing missions.</div>':'')+ms.map((m,i)=>'<div class="item'+(m[3].startsWith('🔒')?' srLock':'')+'"><div class="ic">'+m[0]+'</div><div class="tx"><b>'+m[1]+'</b><div class="fx">'+m[2]+'</div></div>'+(m[3]==='start1'||m[3]==='start2'||m[3]==='start3'||m[3]==='start4'||m[3]==='startLit'||m[3]==='startM1'?'<button class="ibtn" id="srMc_'+m[3]+'">Start</button>':'<div style="font-size:12px;font-weight:800;white-space:nowrap">'+m[3]+'</div>')+'</div>').join('')+
     (C.license?srVacationsHTML():'')+'<div class="row"><button class="mbtn" id="srMcOk">Close</button></div>';
-  $('modal').style.display='flex'; tap($('srMcOk'),closeMenu); srVacationsBind(); if($('srMc_start1'))tap($('srMc_start1'),()=>srReefStart(1)); if($('srMc_start2'))tap($('srMc_start2'),()=>srReefStart(2)); if($('srMc_start3'))tap($('srMc_start3'),()=>srDolStart()); if($('srMc_start4'))tap($('srMc_start4'),()=>srTurStart()); if($('srMc_startLit'))tap($('srMc_startLit'),srLitterStart); }
+  $('modal').style.display='flex'; tap($('srMcOk'),closeMenu); srVacationsBind(); if($('srMc_start1'))tap($('srMc_start1'),()=>srReefStart(1)); if($('srMc_start2'))tap($('srMc_start2'),()=>srReefStart(2)); if($('srMc_start3'))tap($('srMc_start3'),()=>srDolStart()); if($('srMc_start4'))tap($('srMc_start4'),()=>srTurStart()); if($('srMc_startLit'))tap($('srMc_startLit'),srLitterStart); if($('srMc_startM1'))tap($('srMc_startM1'),()=>{ closeMenu(); C.side=null; srStep('m1_call'); srRadioCall(); }); }
 function srRadioCall(){ srSfx('radio'); srSay([['radio','"Station, this is Beach Patrol 2. We\'ve got a manatee floating at the surface in the seagrass lagoon, south of the sandbar. She\'s tipped on her side and doesn\'t seem able to dive. Looks like fresh marks on her back."'],
   ['reyes','That sounds like a boat strike. You\'re licensed now, so this one\'s yours. Your job: get there safely, observe from the boat, and report to the vet team. Trained rescuers do the handling.'],
   ['reyes','The lagoon is behind the sandbar. The only way in is the channel, and Tethys can only cross it when the tide is high enough. Check the 📈 Tide Board on the dock and plan your departure.'],
@@ -13948,7 +13949,7 @@ function srReefObjective(){ const C=srCareer(), R=srReefC(); if(C.side&&!C.labs.
   return null; }
 function srReefTarget(){ const C=srCareer(), R=srReefC(); if(C.side&&!C.labs.coral)return SR_NURSERY; if(C.side&&!C.wetsuit&&((C.side==='reef1'&&R.s1==='go')||(C.side==='reef2'&&['site','outplant','after'].includes(R.s2))))return SR_RACK; if(C.side==='reef1')return R.s1==='go'?SR.reef:SR_NURSERY; if(C.side==='reef2')return ['lab','monitor'].includes(R.s2)?SR_NURSERY:R.site||null; return null; }
 // --- starting them from Mission Control
-function srReefStart(n){ const C=srCareer(), R=srReefC(); if(['m1_tide','m1_board','m1_nav','m1_obs','m1_vet','m1_rehab','m1_release'].includes(C.step)){ srSay([['reyes','Let\'s finish the manatee rescue first. She needs us!']]); return; }
+function srReefStart(n){ const C=srCareer(), R=srReefC(); if(!C.teacher&&['m1_tide','m1_board','m1_nav','m1_obs','m1_vet','m1_rehab','m1_release'].includes(C.step)){ srSay([['reyes','Let\'s finish the manatee rescue first. She needs us!']]); return; }
   closeMenu(); if(n===1){ C.side='reef1'; if(!R.s1)R.s1='go'; srSave(); srCareerSync();
     srSay([['reyes','Our reef survey is due. Before you dive, stop by the 🪸 Coral Nursery for a quick lesson on what coral really is. Then, two jobs. First: collect 2 small samples of each coral color (pink, orange and purple) for our recovery tanks. Thumb-sized clippings only, and only one from each colony.'],['reyes','Second: photograph the animals living on the reef: a parrotfish, a reef fish school, a green sea turtle, the nurse shark, a long-spined sea urchin, and our shy reef octopus. Point your camera at them when they\'re close.'],['reyes','First, suit up: grab a wetsuit from the rack next to Mission Control (black, blue, red or yellow, your choice). It comes with a mask and snorkel. Your air is limited, so plan your dives. The reef is northeast of the dock. Good luck!']]); }
   else { C.side='reef2'; if(!R.s2)R.s2='lab'; srSave(); srCareerSync();
@@ -14535,7 +14536,7 @@ SR_LABDEF.coral={title:'Coral',heading:'🪸 Coral Lesson',manualFinish:true,ico
 const SR_DOL=[76.2,80.5];
 function srDolC(){ const C=srCareer(); if(!C.dol)C.dol={s:''}; return C.dol; }
 function srDolOn(){ return srCareer().side==='dolphin'; }
-function srDolStart(){ const C=srCareer(), D=srDolC(); if(['m1_tide','m1_board','m1_nav','m1_obs','m1_vet','m1_rehab','m1_release'].includes(C.step)){ srSay([['reyes','Let\'s finish the manatee rescue first. She needs us!']]); return; }
+function srDolStart(){ const C=srCareer(), D=srDolC(); if(!C.teacher&&['m1_tide','m1_board','m1_nav','m1_obs','m1_vet','m1_rehab','m1_release'].includes(C.step)){ srSay([['reyes','Let\'s finish the manatee rescue first. She needs us!']]); return; }
   closeMenu(); C.side='dolphin'; if(!D.s||D.s==='done')D.s='go'; srSave(); srCareerSync(); srDolSync(); srSfx('radio');
   srSay([['radio','"Station, Beach Patrol 1 here! There\'s a dolphin stranded on the beach just north of you. People are crowding around it. Please hurry!"'],['reyes','A stranding! Every minute counts. A dolphin out of water overheats, its skin dries out, and its own weight presses on its lungs.'],
     ['reyes','Run up the beach. It\'s north of the station, so follow the beacon. Find out what species it is and how it\'s doing, and keep people back. Don\'t try to move it yourself!']]); }
@@ -14688,7 +14689,7 @@ function srSeaTurtle(par,sp,size){ const S=SR_TSP[sp], g=grp(par,0,0,0), sh=mm(S
   msph(g,0.17*k*S.head,sk,0,0.02*k,-0.66*k,1,0.85,1.2); for(const s of[-1,1])msph(g,0.03*k,mm(0x111111),s*0.1*k*S.head,0.08*k,-0.78*k);
   const fl=[]; for(const [s,z,l] of [[-1,-0.3,0.55],[1,-0.3,0.55],[-1,0.4,0.28],[1,0.4,0.28]]){ const f=grp(g,s*0.42*k,-0.05*k,z*k); mb(f,l*k,0.05*k,0.2*k,sk,s*l*k/2,0,0); fl.push({f,s}); } return {g,fl}; }
 // ---------- starting, objectives, the beacon ----------
-function srTurStart(){ const C=srCareer(), T=srTurC(); if(['m1_tide','m1_board','m1_nav','m1_obs','m1_vet','m1_rehab','m1_release'].includes(C.step)){ srSay([['reyes','Let\'s finish the manatee rescue first. She needs us!']]); return; }
+function srTurStart(){ const C=srCareer(), T=srTurC(); if(!C.teacher&&['m1_tide','m1_board','m1_nav','m1_obs','m1_vet','m1_rehab','m1_release'].includes(C.step)){ srSay([['reyes','Let\'s finish the manatee rescue first. She needs us!']]); return; }
   closeMenu(); C.side='turtle'; if(!T.s||T.s==='done'){ T.s='nest_go'; T.eggs=0; T.marks=[0,0,0,0]; } srSave(); srTurSync(); srCareerSync();
   if(T.s==='nest_go'){ srFade(true,'🌙 That night...'); setTimeout(()=>{ C.clock=Math.floor(C.clock/24)*24+21.5; srSave(); srFade(false); srSfx('radio');
     srSay([['radio','"Station, this is Turtle Patrol. A big sea turtle just came out of the surf on the north beach. Looks like she\'s going to nest!"'],['reyes','Nesting season is here! Head to the north beach, quietly. Rules: no flashlights or phone screens (light scares her back into the sea), stay well behind her, and never get in front of her.'],['reyes','When she\'s laying eggs she goes into a kind of trance. That\'s the only time you can come closer to count. Go!']]); },1300); } }
@@ -14914,7 +14915,7 @@ function startStation(fresh){ const kit=hadSave?kitFor('station'):loadKit('stati
   mode='survival'; if(fresh||!loadPlace('station')){ newPlace('station',null); yaw=Math.PI/2; pitch=-0.1; }
   coins=kit.coins; owned=kit.owned; weapon=kit.weapon; arrows=cleanArrows(kit.arrows); hp=MAXHP; refreshWeapon(); updateHUD(); if(hadSave||fresh)saveNow(); hadSave=true;
   if(titleOn)hideTitle(); applyMode(); closeMenu(); }
-window.__sr={die:s=>die(s),wxAt:h=>srWxAt(h),wxOpen:()=>srWxOpen(),bino:o=>srBinoToggle(o),lit:()=>srLitC(),litItems:()=>srLitter(),litStart:()=>srLitterStart(),aim:(x,y,z)=>srAimAt(x,y,z,999),survLocked:()=>srSurvLocked(),get K(){return srK;},career:()=>srCareer(),step:s=>srStep(s),labOpen:(k,e)=>srLabOpen(k,e),get L(){return srL;},action:()=>srAction(),startStation,srTideSet,srTideAt,srHours,srDrift,srField,srRho,SR,get dlg(){return srDlg;},dlgNext:()=>srDlgNext(),reset:()=>srReset(),ceremony:()=>srCeremony(),exam:()=>srExamStart(),survey:()=>srSurveyStart(),open:k=>srOpenBook(k), tur:()=>srTurC(), turStart:()=>srTurStart(), turStep:s=>srTurStep(s), dol:()=>srDolC(), dolStart:()=>srDolStart(), demoStart:()=>srDemoStart(), demoStop:()=>srDemoStop(), get srDemo(){return srDemo;}, feed:k=>srFeed(k), hotbar:()=>[...document.querySelectorAll('#hotbar .slot')].filter(s=>s.style.display!=='none').length, allowed:k=>srAllowed(k), vacGo:k=>srVacationGo(k), mc:()=>srMissionControl(), get place(){return place;}, suitPick:()=>srSuitPick(), reef:()=>srReefC(), reefStart:n=>srReefStart(n), get target(){return target;},get tileCount(){return tileCount;}};
+window.__sr={die:s=>die(s),fullSave:()=>srFullSave(),fullLoad:d=>srFullLoad(d),wxAt:h=>srWxAt(h),wxOpen:()=>srWxOpen(),bino:o=>srBinoToggle(o),lit:()=>srLitC(),litItems:()=>srLitter(),litStart:()=>srLitterStart(),aim:(x,y,z)=>srAimAt(x,y,z,999),survLocked:()=>srSurvLocked(),get K(){return srK;},career:()=>srCareer(),step:s=>srStep(s),labOpen:(k,e)=>srLabOpen(k,e),get L(){return srL;},action:()=>srAction(),startStation,srTideSet,srTideAt,srHours,srDrift,srField,srRho,SR,get dlg(){return srDlg;},dlgNext:()=>srDlgNext(),reset:()=>srReset(),ceremony:()=>srCeremony(),exam:()=>srExamStart(),survey:()=>srSurveyStart(),open:k=>srOpenBook(k), tur:()=>srTurC(), turStart:()=>srTurStart(), turStep:s=>srTurStep(s), dol:()=>srDolC(), dolStart:()=>srDolStart(), demoStart:()=>srDemoStart(), demoStop:()=>srDemoStop(), get srDemo(){return srDemo;}, feed:k=>srFeed(k), hotbar:()=>[...document.querySelectorAll('#hotbar .slot')].filter(s=>s.style.display!=='none').length, allowed:k=>srAllowed(k), vacGo:k=>srVacationGo(k), mc:()=>srMissionControl(), get place(){return place;}, suitPick:()=>srSuitPick(), reef:()=>srReefC(), reefStart:n=>srReefStart(n), get target(){return target;},get tileCount(){return tileCount;}};
 // ================= BIRDWATCHING: THE BINOCULARS AND THE COASTAL BIRDS =================
 // Licensed scientists carry binoculars. Tap 🔭 (or press B) to look through them: the view zooms in, and holding a bird in
 // the middle of the view for a moment logs it in the notebook. The Observation Tower is the best place to look from.
@@ -15098,6 +15099,24 @@ function srWxOpen(){ if(document.pointerLockElement)document.exitPointerLock(); 
     C.wxLog.push({h,T:W.T,RH:W.RH,spd:W.spd,dir:W.dir,P:W.P,sky:W.sky}); if(C.wxLog.length>40)C.wxLog.shift(); srSave(); showLog(); srSfx('ding');
     const n=C.wxLog.length; if(n===1||n%5===0)srReward(2,10,n===1?'First weather reading':n+' weather readings'); else srToastBig('📝 Reading recorded. Compare it with your others in the log.'); $('srWxSave').disabled=true; $('srWxSave').style.opacity=0.5; }); }
 SR_NOTES.weather=['☁️','Coastal weather','Reading the weather station','science',{Temperature:'Air heats and cools much faster than water. The sea barely changes from day to night.',Wind:'Sea breezes blow in off the water on sunny afternoons; land breezes blow out at night.',Pressure:'Falling pressure warns of clouds and storms. Rising pressure brings fair weather.',Humidity:'Warm air can hold more water vapour, so humidity drops in the afternoon even when the air is just as wet.',Why:'Scientists check the weather before every boat trip and dive, and keep long records to track changes in climate.'}];
+
+// ================= TEACHER MODE AND FULL SAVES =================
+// ⚙️ Settings has a teacher code. With it, every mission in Mission Control can be started, in any order, so a teacher
+// can try them all. It does not finish anything: vacations and Survival World still unlock only by finishing missions.
+const SR_TEACH='yourdadacademy';
+function srTeacherHTML(){ const on=!!srCareer().teacher; return '<div class="item"><div class="ic">👩‍🏫</div><div class="tx"><b>Teacher code</b><div class="fx">'+(on?'✅ Teacher mode is ON: every mission can be started in any order from 📡 Mission Control. Vacations still have to be earned by finishing missions.':'Teachers: type the code to unlock every mission to try.')+'</div>'+
+  (on?'':'<input id="gTch" type="password" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="Teacher code" style="margin-top:6px;width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:0;font-size:16px"><div id="gTchM" style="font-size:12.5px;margin-top:4px;min-height:16px"></div>')+'</div><button class="ibtn'+(on?' gray':'')+'" id="gTchB">'+(on?'Turn off':'Unlock')+'</button></div>'; }
+function srTeacherBind(){ const b=$('gTchB'); if(!b)return; const C=srCareer();
+  const go=()=>{ if(C.teacher){ C.teacher=false; srSave(); openSettings(); toast('👩‍🏫 Teacher mode is off. Missions go back to opening in order.'); return; }
+    const v=($('gTch').value||'').trim(); if(v!==SR_TEACH){ $('gTchM').style.color='#ffb070'; $('gTchM').textContent='❌ That code isn\'t right.'; srSfx('wrong'); return; }
+    C.teacher=true; C.license=true; for(const g of ['badge','binoculars','camera','tablet'])if(!C.gear.includes(g))C.gear.push(g);
+    if(!C.step.startsWith('m1_')&&C.step!=='free'){ C.step='free'; } srSave(); if(srK){ srCareerSync(); srHudDraw(); } srSfx('fanfare'); openSettings(); toast('👩‍🏫 Teacher mode ON: every mission is open in 📡 Mission Control.'); };
+  tap(b,go); const i=$('gTch'); if(i)i.addEventListener('keydown',e=>{ e.stopPropagation(); if(e.key==='Enter')go(); }); }
+// a saved game carries the whole career (and both weapon kits), not just the world you're standing in
+function srFullSave(){ saveNow(); const d=snapshot(); d.srCareer=JSON.parse(JSON.stringify(srCareer())); try{ d.srKits={station:localStorage.getItem(KIT_KEY),survival:localStorage.getItem(KIT_SURV)}; }catch(e){} return d; }
+function srFullLoad(d){ if(!d||!d.srCareer||typeof d.srCareer!=='object')return; if(srK&&srK.bino)srBinoToggle(false);
+  try{ localStorage.setItem(SR_KEY,JSON.stringify(d.srCareer)); if(d.srKits){ if(d.srKits.station)localStorage.setItem(KIT_KEY,d.srKits.station); if(d.srKits.survival)localStorage.setItem(KIT_SURV,d.srKits.survival); } }catch(e){}
+  srC=null; srCareer(); srHotbarSync(); }
 
 // ================= END OF SEA RESCUE =================
 srHotbarSync(); petsLoad(); fishBagLoad(); hadSave=loadCurrent(); if(hadSave&&place!=='survival'){ if(!localStorage.getItem(KIT_SURV))try{ localStorage.setItem(KIT_SURV,JSON.stringify(loadKit('survival'))); }catch(e){} const k=kitStrip(kitNow()); owned=k.owned; weapon=k.weapon; refreshWeapon(); saveNow(); } if(hadSave&&!srAllowed(place)){ hadSave=true; startStation(false); } if(!hadSave) startStation();
