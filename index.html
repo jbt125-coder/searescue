@@ -909,7 +909,7 @@ const LOOK0={skin:'#e0b08a',eyes:'#2a4a8a',hair:'short',hairC:'#3b2a1a',top:'tee
 const ARMOR_OPTS=[['none','None'],['leather','Leather'],['iron','Iron'],['gold','Gold'],['diamond','Diamond']];
 const LOOK_OPTS={
   hair:[['short','Short'],['long','Long'],['ponytail','Ponytail'],['bun','Bun'],['braids','Braids'],['spiky','Spiky'],['curly','Big curly'],['mohawk','Mohawk'],['buzz','Buzz cut'],['bald','Bald']],
-  top:[['tee','T-shirt'],['long','Long sleeves'],['tank','Tank top'],['hoodie','Hoodie'],['stripes','Stripes'],['jacket','Jacket'],['flannel','Flannel shirt'],['vikingsix','🛡️ Viking 6-pack (shirt off)']],
+  top:[['tee','T-shirt'],['long','Long sleeves'],['tank','Tank top'],['hoodie','Hoodie'],['stripes','Stripes'],['jacket','Jacket'],['flannel','Flannel shirt']],
   bottom:[['pants','Pants'],['jeans','Jeans'],['shorts','Shorts'],['skirt','Skirt'],['dress','Dress'],['wraps','🧶 Wool trousers + leg wraps'],['lkilt','Leather kilt'],['lshorts','Leather shorts']],
   shoes:[['shoes','Shoes'],['sneakers','Sneakers'],['boots','Boots'],['cowboy','Cowboy boots'],['bare','Barefoot']],
   helm:ARMOR_OPTS, chest:ARMOR_OPTS, legs:ARMOR_OPTS, boots:ARMOR_OPTS,
@@ -925,7 +925,12 @@ const ARMOR={leather:['#8a5a32','#5e3a1e',0],iron:['#c8ccd2','#8a9098',0],gold:[
 function cleanLook(o){ const L=Object.assign({},LOOK0); if(!o||typeof o!=='object')return L;
   for(const k in LOOK0){ const v=o[k]; if(typeof v!=='string')continue;
     if(LOOK_OPTS[k]){ if(LOOK_OPTS[k].some(p=>p[0]===v))L[k]=v; } else if(/^#[0-9a-f]{6}$/i.test(v))L[k]=v.toLowerCase(); }
+  for(const k of ['topC','bottomC'])if(skinLike(L[k],L.skin))L[k]=SAFE_CLOTH.find(c=>!skinLike(c,L.skin)); // clothes never match the skin, so nobody looks undressed
   return L; }
+// Sea Rescue: a shirt or bottoms close to the skin colour would look like no clothes at all, so those colours can't be picked
+const SAFE_CLOTH=['#2f3e7a','#1f8a8a','#d8202a','#2a2a30','#ffffff'];
+function skinLike(c,skin){ const h=x=>[1,3,5].map(i=>parseInt(x.substr(i,2),16)), A=h(c), B=h(skin), r=(A[0]+B[0])/2, dr=A[0]-B[0], dg=A[1]-B[1], db=A[2]-B[2];
+  return Math.sqrt((2+r/256)*dr*dr+4*dg*dg+(2+(255-r)/256)*db*db)<110; }
 let look=LOOK0; try{ look=cleanLook(JSON.parse(localStorage.getItem(LOOK_KEY)||'null')); }catch(e){}
 function shadeHex(h,f){ const c=new THREE.Color(h); if(f<1)c.multiplyScalar(f); else c.lerp(new THREE.Color(1,1,1),Math.min(1,f-1)); return '#'+c.getHexString(); }
 const lookMats={}; // shared colour materials, kept for the whole game
@@ -2227,17 +2232,17 @@ function ccRender(){
   let h=ccDir?dirTopHTML():'';
   if(ccTab==='outfits'){ const list=readOutfits();
     h+='<div class="ccl">Save the outfit you have on</div><div class="ccrow"><input id="ccName" maxlength="30" placeholder="Name it, like Knight or Beach day"><button class="ibtn" id="ccSave">💾 Save</button></div>';
-    h+='<div class="ccl">Ready-made</div><div class="item">'+dirDots(vikingSix())+'<div class="tx"><b>🛡️ Viking 6-pack</b><div class="fx">Shirt off, wool trousers with leg wraps, a wide leather belt</div></div><div class="sbtns"><button class="ibtn eq" id="ccSix">Wear</button></div></div>';
     h+='<div class="ccl">My outfits</div>'+(list.length?'':'<div class="fx" style="opacity:.75">Nothing saved yet. Dress up, give it a name and tap 💾 Save.</div>');
     list.forEach((o,i)=>{ const L=o.look; h+='<div class="item"><div class="ccdots">'+[L.hairC,L.skin,L.bottom==='dress'?L.bottomC:L.topC,L.bottomC].map(c=>'<i style="background:'+c+'"></i>').join('')+'</div><div class="tx"><b>'+esc(o.name)+'</b></div><div class="sbtns"><button class="ibtn eq" data-wear="'+i+'">Wear</button><button class="ibtn gray" data-del="'+i+'">✕</button></div></div>'; });
     h+='<div class="row"><button class="mbtn gray" id="ccReset">↺ Back to the starting look</button></div>';
   } else for(const r of CC_ROWS){ if(r.tab!==ccTab||(r.show&&!r.show(look)))continue; h+='<div class="ccl">'+r.l+'</div>';
-    if(r.sw){ const cur=look[r.k], custom=!r.sw.includes(cur); h+='<div class="sws">'+r.sw.map(c=>'<div class="sw'+(c===cur?' on':'')+'" data-k="'+r.k+'" data-v="'+c+'" style="background:'+c+'"></div>').join('')+
+    if(r.sw){ const cur=look[r.k], custom=!r.sw.includes(cur); h+='<div class="sws">'+r.sw.map(c=>{ const no=(r.k==='topC'||r.k==='bottomC')&&skinLike(c,look.skin); return '<div class="sw'+(c===cur?' on':'')+'"'+(no?' data-no="1" title="Too close to the skin color" style="background:'+c+';opacity:.25;outline:2px dashed #888;outline-offset:-4px"':' data-k="'+r.k+'" data-v="'+c+'" style="background:'+c+'"')+'></div>'; }).join('')+
       '<label class="swc'+(custom?' on':'')+'" title="Pick any color"'+(custom?' style="background:'+cur+'"':'')+'><input type="color" data-ck="'+r.k+'" value="'+cur+'"></label></div>'; }
     else h+='<div class="chips">'+LOOK_OPTS[r.k].map(([v,l])=>'<div class="chip'+(look[r.k]===v?' on':'')+'" data-k="'+r.k+'" data-v="'+v+'">'+l+'</div>').join('')+'</div>'; }
   const B2=$('ccBody'); B2.innerHTML=h; if(ccDir)dirTopBind();
   B2.querySelectorAll('[data-v]').forEach(el=>onClick(el,()=>{ look=cleanLook(Object.assign({},look,{[el.dataset.k]:el.dataset.v})); applyLook(); ccRender(); }));
-  B2.querySelectorAll('[data-ck]').forEach(el=>{ el.addEventListener('input',()=>{ look=cleanLook(Object.assign({},look,{[el.dataset.ck]:el.value})); applyLook(); el.parentNode.style.background=el.value; });
+  B2.querySelectorAll('[data-no]').forEach(el=>onClick(el,()=>toast('🚫 That color is too close to the skin color: it would look like no clothes. Pick another one!')));
+  B2.querySelectorAll('[data-ck]').forEach(el=>{ el.addEventListener('input',()=>{ const k=el.dataset.ck; look=cleanLook(Object.assign({},look,{[k]:el.value})); if(look[k]!==el.value.toLowerCase()&&(k==='topC'||k==='bottomC')){ toast('🚫 That color is too close to the skin color: it would look like no clothes. Pick another one!'); el.value=look[k]; } applyLook(); el.parentNode.style.background=look[k]; });
     el.addEventListener('change',ccRender); });
   if(ccTab==='outfits'){ const list=readOutfits();
     onClick($('ccSave'),()=>{ const n=$('ccName').value.trim()||('Outfit '+(list.length+1)); const i=list.findIndex(o=>o.name.toLowerCase()===n.toLowerCase());
@@ -2245,7 +2250,6 @@ function ccRender(){
       if(writeOutfits(list)){ toast('💾 Saved "'+n+'"'); ccRender(); } });
     B2.querySelectorAll('[data-wear]').forEach(el=>onClick(el,()=>{ look=cleanLook(list[+el.dataset.wear].look); applyLook(); toast('👕 Wearing "'+list[+el.dataset.wear].name+'"'); }));
     B2.querySelectorAll('[data-del]').forEach(el=>onClick(el,()=>{ const o=list[+el.dataset.del]; if(!confirm('Delete the outfit "'+o.name+'"?'))return; list.splice(+el.dataset.del,1); writeOutfits(list); ccRender(); }));
-    onClick($('ccSix'),()=>{ look=vikingSix(); applyLook(); toast('🛡️ Viking 6-pack! Norse wrestlers (glíma) fought in wool trousers with leg wraps.'); });
     onClick($('ccReset'),()=>{ if(!confirm('Go back to the starting look? Your saved outfits stay saved.'))return; look=cleanLook(LOOK0); applyLook(); ccRender(); }); } }
 onClick($('ccRand'),()=>{ look=randomLook(); applyLook(); ccRender(); sfx('coin'); });
 onClick($('ccDone'),ccClose);
@@ -2598,7 +2602,7 @@ let ccDir=null;
 function dirOpen(k){ const C=costumeFor(k); ccDir={k,was:look,weapon:C.weapon}; look=cleanLook(C.look); $('mbox').classList.remove('wide'); ccOpen(); $('ccDone').textContent='🎬 Use this costume'; $('ccHead').textContent='🎬 Director\'s Wardrobe'; applyLook(); }
 function dirTopHTML(){ const [ic,mv,hero]=MOVIE_KEYS[ccDir.k]; return '<div class="item" style="display:block"><b>🎬 Director: dress '+hero+' for '+ic+' '+mv+'</b><div class="fx">The story still changes the costume where it needs to.</div></div>'+
   '<div class="ccl">Weapon</div><div class="chips">'+Object.entries(DIR_WEAPONS).map(([v,l])=>'<div class="chip'+(ccDir.weapon===v?' on':'')+'" data-dw="'+v+'">'+l+'</div>').join('')+'</div>'+
-  '<div class="ccl">Quick looks</div><div class="chips"><div class="chip" data-dq="suggest">↺ Back to the suggestion</div><div class="chip" data-dq="six">🛡️ Viking 6-pack</div><div class="chip" data-dq="mine">🙂 My own character</div></div>'; }
+  '<div class="ccl">Quick looks</div><div class="chips"><div class="chip" data-dq="suggest">↺ Back to the suggestion</div><div class="chip" data-dq="mine">🙂 My own character</div></div>'; }
 function dirTopBind(){ const B2=$('ccBody'); B2.querySelectorAll('[data-dw]').forEach(el=>onClick(el,()=>{ ccDir.weapon=el.dataset.dw; ccRender(); }));
   B2.querySelectorAll('[data-dq]').forEach(el=>onClick(el,()=>{ const q=el.dataset.dq; look=q==='six'?vikingSix():q==='mine'?cleanLook(ccDir.was):movieSuggest(ccDir.k).look; applyLook(); ccRender(); })); }
 function dirClose(){ const D=ccDir; dmCfg.costumes[D.k]={look:cleanLook(look),weapon:D.weapon}; look=D.was; ccDir=null; applyLook(); saveDemo(); $('ccDone').textContent='✔ Done'; $('ccHead').textContent='🎨 Make your character'; toast('🎬 '+MOVIE_KEYS[D.k][2]+'\'s costume is saved for this playlist.'); }
@@ -14624,18 +14628,21 @@ function srDolRelease(){ srSay([['okafor','Release day! Healthy dolphins live in
 
 // ---------- THE ECHOLOCATION LAB (the dolphin's hydrophone test, before release) ----------
 SR_LABDEF.echo={title:'Echolocation',heading:'🐬 Echolocation Lab',icon:'🐬',manualFinish:true,tasks:[['click','Send a click and see the echo come back'],['dist','Work out how far away the rock is'],['fish','Tell the fish school\'s echo from the rock\'s']],
-  setup(L){ L.aim=0; L.pulse=null; L.trace=[]; L.rock={d:36,a:-8}; L.fish={d:22,a:14}; L.grass={d:48,a:0}; L.guess=30; L.stage=0; this.ui(L); },
+  setup(L){ L.aim=0; L.pulse=null; L.trace=[]; L.rock={d:36,a:-8}; L.fish={d:22,a:14}; L.grass={d:48,a:0}; L.guess=30; L.stage=0; L.wrong=0; this.ui(L); },
   ui(L){ srLabGuide(['Dolphins "see" with sound. They make fast <b>clicks</b> in their heads, and the clicks bounce off things as <b>echoes</b>. Sound travels about <b>1,500 meters per second</b> in seawater (more than 4× faster than in air). <b>Aim the hydrophone and send a click.</b>',
       'The echo has to go <b>there and back</b>, so: <b>distance = 1,500 m/s × echo time ÷ 2</b>. Aim at the <b>rock</b> (it\'s about 8° down), send a click, read the echo time, then set your distance.','Different objects echo differently: a rock gives <b>one strong, sharp echo</b>; a school of fish gives <b>lots of small echoes</b> spread out (many bodies). <b>Aim around until you find the fish school</b> and send a click at it.','🐬 <b>Test passed!</b> The dolphin\'s echolocation works: it can find fish to eat. Scientists use the same idea in <b>sonar</b>, sending sound pulses from ships to map the sea floor and find fish. Press <b>Finish</b>.'][L.stage]);
     srLabUI('<label>🎯 Aim: <span id="srEcAv">'+L.aim+'°</span><input type="range" id="srEcA" min="-20" max="20" value="'+L.aim+'"></label><div class="bt"><button id="srEcGo">🔊 Click!</button></div>'+(L.stage===1?'<label>📏 Rock distance: <span id="srEcDv">'+L.guess+' m</span><input type="range" id="srEcD" min="5" max="60" value="'+L.guess+'"></label><div class="bt"><button id="srEcChk" class="g">✔ Check distance</button></div>':'')+(L.stage===3?'<div class="bt"><button id="srEcFin">✔ Finish: ready for release!</button></div>':''));
     srR('srEcA',v=>{ L.aim=v; $('srEcAv').textContent=v+'°'; }); srB('srEcGo',()=>this.click(L)); srR('srEcD',v=>{ L.guess=v; $('srEcDv').textContent=v+' m'; });
-    srB('srEcChk',()=>{ if(Math.abs(L.guess-L.rock.d)<=3){ srLabTick('dist'); srLabMsg('✅ '+L.rock.d+' m! Echo time '+(2*L.rock.d/1500*1000).toFixed(0)+' ms × 1,500 m/s ÷ 2 = '+L.rock.d+' m.','#7fffa0'); L.stage=2; this.ui(L); } else { srSfx('wrong'); srLabMsg('❌ Not quite. Take the echo time in seconds (ms ÷ 1000), multiply by 1,500, then divide by 2.','#ffb070'); } });
-    srB('srEcFin',()=>{ srLabClose(); const D=srDolC(); D.day=2; srDolStep('release'); srReward(30,60,'Echolocation test passed'); srDiscover('dolphin'); srSay([['okafor','It found the fish every time! A dolphin that can hunt can survive in the wild. It\'s ready to go home. Come back to the pool for release day.']]); }); },
+    srB('srEcChk',()=>{ if(Math.abs(L.guess-L.rock.d)<=3){ srLabTick('dist'); srLabMsg('✅ '+L.rock.d+' m! Echo time '+(2*L.rock.d/1500*1000).toFixed(0)+' ms × 1,500 m/s ÷ 2 = '+L.rock.d+' m.','#7fffa0'); L.stage=2; this.ui(L); } else { srSfx('wrong'); if(this.miss(L))return; srLabMsg('❌ Not quite. Take the echo time in seconds (ms ÷ 1000), multiply by 1,500, then divide by 2.','#ffb070'); } });
+    srB('srEcFin',()=>this.finish('It found the fish every time! A dolphin that can hunt can survive in the wild. It\'s ready to go home. Come back to the pool for release day.')); },
+  finish(msg){ srLabClose(); const D=srDolC(); D.day=2; srDolStep('release'); srReward(30,60,'Echolocation test passed'); srDiscover('dolphin'); srSay([['okafor',msg]]); },
+  // five wrong answers: no need to keep the dolphin waiting. Dr. Okafor has been watching it hunt in the pool anyway.
+  miss(L){ if(L.out)return true; L.wrong=(L.wrong||0)+1; if(L.wrong<5)return false; L.out=1; srLabMsg('🐬 Let\'s move on: the dolphin has been catching fish in the pool the whole time.','#7fffa0'); setTimeout(()=>{ if(srL===L)this.finish('Don\'t worry about the numbers. I\'ve been watching it in the pool, and it looks like the dolphin is finding food just fine: it caught every fish we gave it. A dolphin that can hunt can survive in the wild. It\'s ready to go home. Come back to the pool for release day.'); },1800); return true; },
   hit(L,a){ const hits=[]; for(const [k,o] of [['rock',L.rock],['fish',L.fish],['grass',L.grass]])if(Math.abs(a-o.a)<5)hits.push([k,o]); return hits; },
   click(L){ L.pulse={t:0,a:L.aim}; L.trace=[]; srSfx('click'); const hits=this.hit(L,L.aim); for(const [k,o] of hits){ const tt=2*o.d/1500; if(k==='rock')L.trace.push([tt,1]); else if(k==='fish')for(let i=0;i<9;i++)L.trace.push([tt+(Math.random()-0.3)*0.006,0.25+Math.random()*0.25]); else L.trace.push([tt,0.15]); }
     if(!L.done.click){ srLabTick('click'); L.stage=1; this.ui(L); srLabMsg(hits.length?'🔊 Echo! Look at the graph: the spike shows how long the sound took to come back.':'🔊 No echo: nothing in that direction. That tells you something too!'); return; }
     if(L.stage===1){ const r=hits.find(h=>h[0]==='rock'); srLabMsg(r?'Echo time: <b>'+(2*r[1].d/1500*1000).toFixed(0)+' ms</b>. Now work out the distance.':hits.length?'That echo isn\'t the rock. The rock is about 8° down.':'No echo. Aim about 8° down.'); }
-    if(L.stage===2){ const f=hits.find(h=>h[0]==='fish'); if(f){ srLabTick('fish'); L.stage=3; this.ui(L); srLabMsg('✅ The fish school! Many small echoes close together, about '+f[1].d+' m away. That\'s exactly how dolphins find their dinner, even in murky water or at night.','#7fffa0'); } else srLabMsg(hits.length&&hits[0][0]==='rock'?'That\'s the single sharp echo of the rock. Keep looking!':hits.length?'A weak, soft echo: seagrass. Keep looking for lots of little echoes.':'No echo. Try another direction.'); } },
+    if(L.stage===2){ const f=hits.find(h=>h[0]==='fish'); if(f){ srLabTick('fish'); L.stage=3; this.ui(L); srLabMsg('✅ The fish school! Many small echoes close together, about '+f[1].d+' m away. That\'s exactly how dolphins find their dinner, even in murky water or at night.','#7fffa0'); } else if(!this.miss(L))srLabMsg(hits.length&&hits[0][0]==='rock'?'That\'s the single sharp echo of the rock. Keep looking!':hits.length?'A weak, soft echo: seagrass. Keep looking for lots of little echoes.':'No echo. Try another direction.'); } },
   draw(L,x,w,h,dt){ const g=x.createLinearGradient(0,0,0,h); g.addColorStop(0,'#1a6a9a'); g.addColorStop(1,'#062030'); x.fillStyle=g; x.fillRect(0,0,w,h*0.72); x.fillStyle='#0a1a24'; x.fillRect(0,h*0.72,w,h*0.28);
     const ox=w*0.08, oy=h*0.36, sc=(w*0.85)/60, P=(d,a)=>[ox+d*sc*Math.cos(a*Math.PI/180),oy+d*sc*Math.sin(a*Math.PI/180)];
     x.fillStyle='#8a98a8'; x.beginPath(); x.ellipse(ox,oy,22,9,0,0,7); x.fill(); x.beginPath(); x.moveTo(ox+18,oy); x.lineTo(ox+30,oy-2); x.lineTo(ox+18,oy+3); x.fill(); x.fillStyle='#fff'; x.font='bold 11px sans-serif'; x.fillText('🐬',ox-8,oy-12);
