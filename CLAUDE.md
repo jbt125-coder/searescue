@@ -36,3 +36,7 @@ Coral Reef Restoration unlocks Survival for good (no vacation needed). If the pl
 - **When you add or change text at the station**, wrap the literal in `srT(...)` and add the same English string with its Spanish translation to `SR_ES`. Strings are translated piece by piece, so keep each literal a whole phrase where you can, and never build plurals by adding `'s'`.
 - Don't compare or parse displayed text in code (`includes`, `startsWith`, regexes): compare keys or numbers instead, because the text may be Spanish.
 - Buttons written straight into the page are translated in `srLangDom()`. The vacation worlds stay in English.
+
+## Mission photo log and certificate
+
+Every mission in `SR_LOG` needs a "before" photo at the scene (it takes over the mission's action until it's taken) and an "after" photo when it's done (Mission Control won't start another mission until then). Vacations need one photo before the trip home. Photos live in `C.album`; Coral Reef Restoration reuses its own reef-site photos. 📓 → 📷 Photos shows the log, and `srCertPdf` makes the PDF (jsPDF from cdnjs): a certificate page, then the photo pages. **When you add a mission, add it to `SR_LOG`.**
